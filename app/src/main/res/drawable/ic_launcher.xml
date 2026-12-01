@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icona per Android 6-7: disco grigio su fondo chiaro. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#E4E3DE"
+        android:pathData="M8,2h32a6,6 0,0 1,6 6v32a6,6 0,0 1,-6 6h-32a6,6 0,0 1,-6 -6v-32a6,6 0,0 1,6 -6z" />
+    <path
+        android:fillColor="#444441"
+        android:pathData="M24,10a14,14 0,1 1,0 28a14,14 0,1 1,0 -28zM24,20a4,4 0,1 0,0 8a4,4 0,1 0,0 -8z" />
+</vector>

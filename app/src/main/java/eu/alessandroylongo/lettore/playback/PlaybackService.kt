@@ -1,0 +1,154 @@
+package eu.alessandroylongo.lettore.playback
+
+import android.app.PendingIntent
+import android.content.Intent
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import eu.alessandroylongo.lettore.MainActivity
+import eu.alessandroylongo.lettore.data.SavedPlayback
+import eu.alessandroylongo.lettore.graph
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * Riproduzione in background: continua a schermo spento, risponde al tasto
+ * delle cuffie e si mette in pausa quando si scollega il jack.
+ */
+class PlaybackService : MediaSessionService() {
+
+    private var session: MediaSession? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    override fun onCreate() {
+        super.onCreate()
+
+        val player = ExoPlayer.Builder(this)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .build(),
+                /* handleAudioFocus = */ true,
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .build()
+
+        val openApp = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        session = MediaSession.Builder(this, player)
+            .setSessionActivity(openApp)
+            .setCallback(ResolvingCallback())
+            .build()
+
+        player.addListener(object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                if (events.containsAny(
+                        Player.EVENT_IS_PLAYING_CHANGED,
+                        Player.EVENT_MEDIA_ITEM_TRANSITION,
+                        Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+                        Player.EVENT_REPEAT_MODE_CHANGED,
+                        Player.EVENT_TIMELINE_CHANGED,
+                    )
+                ) {
+                    save()
+                }
+            }
+        })
+
+        scope.launch { restore(player) }
+        scope.launch {
+            while (isActive) {
+                delay(SAVE_INTERVAL_MS)
+                if (player.isPlaying) save()
+            }
+        }
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        save()
+        val player = session?.player
+        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) stopSelf()
+    }
+
+    override fun onDestroy() {
+        save()
+        scope.cancel()
+        session?.run {
+            player.release()
+            release()
+        }
+        session = null
+        super.onDestroy()
+    }
+
+    private fun save() {
+        val player = session?.player ?: return
+        if (player.mediaItemCount == 0) return
+        val snapshot = SavedPlayback(
+            queue = List(player.mediaItemCount) { player.getMediaItemAt(it).mediaId },
+            index = player.currentMediaItemIndex,
+            positionMs = player.currentPosition.coerceAtLeast(0),
+            shuffle = player.shuffleModeEnabled,
+            repeatMode = player.repeatMode,
+        )
+        val graph = applicationContext.graph
+        graph.appScope.launch { graph.playbackState.save(snapshot) }
+    }
+
+    private suspend fun restore(player: Player) {
+        val graph = applicationContext.graph
+        val saved = graph.playbackState.load() ?: return
+        val library = graph.library.ensureLoaded() ?: return
+        if (player.mediaItemCount > 0) return
+
+        val tracks = saved.queue.mapNotNull { library.byKey[it] }
+        if (tracks.isEmpty()) return
+        val currentKey = saved.queue.getOrNull(saved.index)
+        val index = tracks.indexOfFirst { it.key == currentKey }
+        val position = if (index >= 0) saved.positionMs else 0L
+
+        player.shuffleModeEnabled = saved.shuffle
+        player.repeatMode = saved.repeatMode
+        player.setMediaItems(tracks.map { it.toMediaItem() }, index.coerceAtLeast(0), position)
+        player.prepare()
+    }
+
+    /** Ricostruisce l'URI del file quando un controller invia solo il mediaId. */
+    private inner class ResolvingCallback : MediaSession.Callback {
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+        ): ListenableFuture<MutableList<MediaItem>> {
+            val library = applicationContext.graph.library.library.value
+            val resolved = mediaItems.mapNotNull { item ->
+                if (item.localConfiguration != null) item else library?.byKey?.get(item.mediaId)?.toMediaItem()
+            }
+            return Futures.immediateFuture(resolved.toMutableList())
+        }
+    }
+
+    private companion object {
+        const val SAVE_INTERVAL_MS = 15_000L
+    }
+}

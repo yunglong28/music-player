@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lettore</string>
+
+    <string name="menu_title">Musica</string>
+    <string name="menu_artists">Artisti</string>
+    <string name="menu_albums">Album</string>
+    <string name="menu_songs">Brani</string>
+    <string name="menu_playlists">Playlist</string>
+    <string name="menu_shuffle">Casuale</string>
+    <string name="menu_now_playing">In riproduzione</string>
+
+    <string name="all_songs">Tutti i brani</string>
+    <string name="new_playlist">+ Nuova playlist</string>
+    <string name="add_to_playlist">Aggiungi a</string>
+    <string name="playlist_empty">Playlist vuota. Tieni premuto un brano per aggiungerlo.</string>
+    <string name="playlist_default_name">Playlist %1$d</string>
+
+    <string name="position_of">%1$d di %2$d</string>
+    <string name="shuffle_on">Casuale: sì</string>
+    <string name="shuffle_off">Casuale: no</string>
+    <string name="repeat_off">Ripeti: no</string>
+    <string name="repeat_all">Ripeti: tutti</string>
+    <string name="repeat_one">Ripeti: uno</string>
+    <string name="nothing_playing">Nessun brano in riproduzione</string>
+
+    <string name="control_menu">Menu</string>
+
+    <string name="loading">Lettura della libreria</string>
+    <string name="library_empty">Nessun brano trovato. Copia i file nella cartella Music del telefono o della scheda SD.</string>
+    <string name="permission_text">Per leggere la libreria serve l\'accesso ai file audio.</string>
+    <string name="permission_grant">Consenti accesso</string>
+    <string name="permission_settings">Apri impostazioni</string>
+
+    <string name="dialog_cancel">Annulla</string>
+    <string name="dialog_create">Crea</string>
+    <string name="dialog_delete">Elimina</string>
+    <string name="dialog_remove">Rimuovi</string>
+    <string name="dialog_new_playlist">Nome della playlist</string>
+    <string name="dialog_delete_playlist">Eliminare la playlist «%1$s»?</string>
+    <string name="dialog_remove_track">Rimuovere «%1$s» dalla playlist?</string>
+
+    <string name="unknown_artist">Artista sconosciuto</string>
+    <string name="unknown_album">Album sconosciuto</string>
+</resources>
