@@ -87,6 +87,7 @@ class LibraryRepository(private val context: Context) {
             add(MediaStore.Audio.Media.TRACK)
             add(MediaStore.Audio.Media.DURATION)
             if (hasAlbumArtist) add(ALBUM_ARTIST)
+            add(DATA)
         }.toTypedArray()
 
         val unknownArtist = context.getString(R.string.unknown_artist)
@@ -108,22 +109,29 @@ class LibraryRepository(private val context: Context) {
             val trackCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
             val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
             val albumArtistCol = if (hasAlbumArtist) cursor.getColumnIndex(ALBUM_ARTIST) else -1
+            val dataCol = cursor.getColumnIndex(DATA)
 
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idCol)
-                val artist = cursor.getString(artistCol).clean() ?: unknownArtist
+                // File senza tag (WAV, rip vecchi): nomi ricavati da Artista/Album/NN Titolo.
+                val folders = foldersFromPath(if (dataCol >= 0) cursor.getString(dataCol) else null)
+                val tagArtist = cursor.getString(artistCol).clean()
+                val artist = tagArtist ?: folders.artist ?: unknownArtist
                 val albumArtist = (if (albumArtistCol >= 0) cursor.getString(albumArtistCol).clean() else null) ?: artist
                 // MediaStore codifica disco e traccia insieme: 2005 = disco 2, traccia 5.
                 val rawTrack = cursor.getInt(trackCol)
+                val rawTitle = cursor.getString(titleCol).clean() ?: "#$id"
+                // Solo per file senza tag: "99 Luftballons" con i tag resta com'è.
+                val title = if (tagArtist == null) splitTrackNumber(rawTitle, rawTrack % 1000) else rawTrack % 1000 to rawTitle
                 tracks += Track(
                     id = id,
-                    title = cursor.getString(titleCol).clean() ?: "#$id",
+                    title = title.second,
                     artist = artist,
                     albumArtist = albumArtist,
-                    album = cursor.getString(albumCol).clean() ?: unknownAlbum,
+                    album = cursor.getString(albumCol).clean() ?: folders.album ?: unknownAlbum,
                     albumId = cursor.getLong(albumIdCol),
                     discNumber = rawTrack / 1000,
-                    trackNumber = rawTrack % 1000,
+                    trackNumber = title.first,
                     durationMs = cursor.getLong(durationCol),
                 )
             }
@@ -136,6 +144,9 @@ class LibraryRepository(private val context: Context) {
 
     private companion object {
         const val ALBUM_ARTIST = "album_artist"
+
+        /** Percorso del file: deprecato da Android 10 ma ancora compilato, serve solo come riserva. */
+        const val DATA = "_data"
         const val REFRESH_DEBOUNCE_MS = 2_000L
     }
 }

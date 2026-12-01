@@ -75,6 +75,18 @@ xattr -dr com.apple.quarantine .   # solo la prima volta, sblocca adb
 3. Premi il tasto Home e scegli **Lettore** → **Sempre**.
 4. Copia la musica nella cartella `Music` del telefono o della scheda SD.
 
+## Caricare la musica dal Mac
+
+Con il telefono collegato, doppio clic su `tools/sync/Sincronizza Lettore.command`. Si apre una pagina nel browser con la libreria dell'app Musica:
+
+- spunta artisti o album, poi **Sincronizza**;
+- il telefono contiene esattamente ciò che è spuntato, nella cartella `Music/Lettore`; prima di togliere album chiede conferma, e i file sul Mac non vengono mai toccati;
+- dalla seconda volta copia solo le differenze;
+- i file Apple Lossless (ALAC) e quelli protetti (`.m4p`) vengono saltati e segnalati: Android non li riproduce;
+- i file senza tag (per esempio i WAV) prendono artista e album dalle cartelle.
+
+Funziona con Python e `afinfo` già presenti su macOS, e con `adb` in `~/Downloads/platform-tools`. La libreria predefinita è `~/Music/Music/Media.localized/Music`; un'altra si imposta con `LETTORE_LIBRARY`.
+
 ## Alleggerire il telefono (Galaxy A6 2018)
 
 Con il telefono collegato e Debug USB attivo:
