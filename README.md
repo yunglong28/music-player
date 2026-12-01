@@ -37,6 +37,8 @@ app/src/main/java/eu/alessandroylongo/lettore/
     └── LettoreRoot.kt       composizione: display in alto, comandi in basso
 ```
 
+Caratteri: PP NeueBit (menu e dati) e PP Mondwest (titoli) di Pangram Pangram, in `res/font`. Sono font con licenza: il repository deve restare privato.
+
 Scelte tecniche: architettura a flusso unidirezionale (stato nel ViewModel, schermate senza stato proprio), Kotlin, Jetpack Compose (solo `foundation`, nessun Material), Media3 ExoPlayer con `MediaSessionService`. Playlist e stato di ripresa sono file JSON scritti in modo atomico. I brani sono identificati da una chiave basata sui tag (artista dell'album, album, disco, titolo), quindi le playlist sopravvivono a una ricopiatura della musica.
 
 Comportamenti curati:

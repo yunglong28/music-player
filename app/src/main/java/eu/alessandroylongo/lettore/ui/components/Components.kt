@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,6 +58,7 @@ fun MenuRow(
     val pressed by interaction.collectIsPressedAsState()
     val ink = if (pressed) Palette.OnSelection else Palette.Ink
     val softInk = if (pressed) Palette.OnSelection else Palette.InkSoft
+    val weight = if (pressed) FontWeight.Bold else FontWeight.Normal
 
     Row(
         modifier = modifier
@@ -73,7 +75,7 @@ fun MenuRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            BasicText(text, style = Type.Row.copy(color = ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(text, style = Type.Row.copy(color = ink, fontWeight = weight), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (secondary != null) {
                 BasicText(secondary, style = Type.Meta.copy(color = softInk), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -95,15 +97,18 @@ fun Header(title: String, isPlaying: Boolean, battery: Int) {
                 .padding(horizontal = Metrics.RowPaddingH, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BasicText(if (isPlaying) "▶" else " ", style = Type.Header)
+            // Larghezza fissa a sinistra uguale alla batteria: il titolo resta centrato.
+            Box(Modifier.width(Metrics.IconPixelSmall * 12)) {
+                if (isPlaying) PixelIcon(PixelShapes.Play, Palette.InkSoft, Metrics.IconPixelSmall)
+            }
             BasicText(
                 title,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                 style = Type.Header.copy(textAlign = TextAlign.Center),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            BasicText(batteryGlyph(battery), style = Type.Header)
+            PixelIcon(PixelShapes.battery(battery), Palette.InkSoft, Metrics.IconPixelSmall)
         }
         Box(
             Modifier
@@ -112,11 +117,6 @@ fun Header(title: String, isPlaying: Boolean, battery: Int) {
                 .background(Palette.Rule),
         )
     }
-}
-
-private fun batteryGlyph(percent: Int): String {
-    val bars = ((percent + 12) / 25).coerceIn(0, 4)
-    return "▮".repeat(bars) + "▯".repeat(4 - bars)
 }
 
 /** Testo centrato nel display, per stati vuoti e messaggi. */
@@ -163,24 +163,26 @@ fun ControlBar(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ControlKey(menuLabel, onMenu)
-        ControlKey("⏮", onPrevious)
-        ControlKey(if (isPlaying) "❙❙" else "▶", onPlayPause)
-        ControlKey("⏭", onNext)
+        ControlKey(onMenu) { color -> BasicText(menuLabel, style = Type.Control.copy(color = color)) }
+        ControlKey(onPrevious) { color -> PixelIcon(PixelShapes.Previous, color, Metrics.IconPixelLarge) }
+        ControlKey(onPlayPause) { color ->
+            PixelIcon(if (isPlaying) PixelShapes.Pause else PixelShapes.Play, color, Metrics.IconPixelLarge)
+        }
+        ControlKey(onNext) { color -> PixelIcon(PixelShapes.Next, color, Metrics.IconPixelLarge) }
     }
 }
 
 @Composable
-private fun ControlKey(label: String, onClick: () -> Unit) {
+private fun ControlKey(onClick: () -> Unit, content: @Composable (Color) -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     Box(
         Modifier
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 18.dp),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(label, style = Type.Control.copy(color = if (pressed) Palette.InkFaint else Palette.Selection))
+        content(if (pressed) Palette.InkFaint else Palette.Selection)
     }
 }
 
