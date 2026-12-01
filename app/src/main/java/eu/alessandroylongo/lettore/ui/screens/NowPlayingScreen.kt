@@ -19,7 +19,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -69,8 +72,9 @@ fun NowPlayingScreen(
         )
 
         if (SHOW_ARTWORK) {
-            val artwork by produceState<ImageBitmap?>(null, state.key) {
-                value = state.key?.let { loadArtwork(it) }
+            var artwork by remember(state.key) { mutableStateOf<ImageBitmap?>(null) }
+            LaunchedEffect(state.key) {
+                artwork = state.key?.let { loadArtwork(it) }
             }
             Spacer(Modifier.height(12.dp))
             Box(
