@@ -16,6 +16,7 @@ Regole:
 Solo libreria standard di Python 3.9 (quella di macOS) più adb e afinfo.
 """
 
+import argparse
 import json
 import os
 import shlex
@@ -26,6 +27,7 @@ import threading
 import time
 import urllib.parse
 import webbrowser
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -226,12 +228,21 @@ class Job:
         self.current = ""
         self.errors: List[str] = []
         self.summary = ""
+        self.bytes_done = 0
+        self.bytes_total = 0
+        self.started = 0.0
 
     def snapshot(self) -> Dict:
         with self.lock:
+            elapsed = time.time() - self.started if self.started else 0
+            remaining = None
+            if self.bytes_done and self.bytes_total and elapsed > 2:
+                remaining = int(elapsed * (self.bytes_total - self.bytes_done) / self.bytes_done)
             return {
                 "running": self.running, "phase": self.phase, "done": self.done,
                 "total": self.total, "current": self.current,
+                "bytesDone": self.bytes_done, "bytesTotal": self.bytes_total,
+                "remaining": remaining,
                 "errors": self.errors[-20:], "summary": self.summary,
             }
 
@@ -242,6 +253,17 @@ class Job:
 
 
 JOB = Job()
+
+
+PUSH_BATCH = 40
+
+
+def group_by_album(tracks: List[Dict]) -> List[Tuple[str, List[Dict]]]:
+    """Raggruppa i brani per cartella Artista/Album, mantenendo l'ordine."""
+    groups: Dict[str, List[Dict]] = {}
+    for track in tracks:
+        groups.setdefault(track["rel"].rsplit("/", 1)[0], []).append(track)
+    return list(groups.items())
 
 
 def media_scan(paths: List[str]) -> None:
@@ -263,7 +285,8 @@ def run_sync(plan: Dict) -> None:
         to_delete = plan["delete"]
         to_push = plan["push"]
         JOB.update(running=True, errors=[], summary="", done=0,
-                   total=len(to_delete) + len(to_push), phase="Rimozione")
+                   total=len(to_delete) + len(to_push), phase="Rimozione",
+                   bytes_done=0, bytes_total=sum(t["size"] for t in to_push), started=time.time())
 
         # Cancellazioni a gruppi di 50, una sola chiamata adb per gruppo.
         for start in range(0, len(to_delete), 50):
@@ -275,17 +298,20 @@ def run_sync(plan: Dict) -> None:
         if to_delete:
             adb_shell(f"find {q(REMOTE_ROOT)} -mindepth 1 -type d -empty -delete", timeout=60)
 
-        JOB.update(phase="Copia")
-        for track in to_push:
-            remote = f"{REMOTE_ROOT}/{track['rel']}"
-            JOB.update(current=track["rel"])
-            adb_shell(f"mkdir -p {q(os.path.dirname(remote))}")
-            result = adb("push", track["path"], remote, timeout=600)
-            if result.returncode != 0:
-                JOB.errors.append(f"{track['rel']}: {(result.stderr or result.stdout).strip()}")
-            else:
-                changed.append(remote)
-            JOB.update(done=JOB.done + 1)
+        JOB.update(phase="Copia", started=time.time())
+        for album, tracks in group_by_album(to_push):
+            remote_dir = f"{REMOTE_ROOT}/{album}"
+            JOB.update(current=album.replace("/", " — "))
+            adb_shell(f"mkdir -p {q(remote_dir)}")
+            # Più file nella stessa cartella con un solo processo adb.
+            for start in range(0, len(tracks), PUSH_BATCH):
+                batch = tracks[start:start + PUSH_BATCH]
+                result = adb("push", *[t["path"] for t in batch], remote_dir + "/", timeout=1800)
+                if result.returncode != 0:
+                    JOB.errors.append(f"{album}: {(result.stderr or result.stdout).strip()[-300:]}")
+                else:
+                    changed.extend(f"{REMOTE_ROOT}/{t['rel']}" for t in batch)
+                JOB.update(done=JOB.done + len(batch), bytes_done=JOB.bytes_done + sum(t["size"] for t in batch))
 
         if not changed:
             JOB.update(summary="Già tutto sincronizzato.")
@@ -316,6 +342,7 @@ class State:
         self.device: Dict = {}
         self.on_phone: Dict[str, int] = {}
         self.selected: List[str] = []
+        self.loaded = False
 
     def refresh(self) -> None:
         artists = scan_library()
@@ -330,8 +357,11 @@ class State:
             selected = [album_id for album_id in saved if album_id in known]
         with self.lock:
             self.artists, self.device, self.on_phone, self.selected = artists, device, on_phone, selected
+            self.loaded = True
 
     def view(self) -> Dict:
+        if not self.loaded:
+            return {"loading": True}
         with self.lock:
             plan = make_plan(self.artists, self.selected, self.on_phone)
             artists = []
@@ -352,6 +382,22 @@ class State:
                 | {"pushCount": len(plan["push"]), "deleteCount": len(plan["delete"])},
             }
 
+    def poll_device(self) -> bool:
+        """Controllo leggero del collegamento. True se è cambiato e lo stato è stato riletto."""
+        if JOB.running:
+            return False
+        connected = False
+        if ADB is not None:
+            try:
+                state = adb("get-state", timeout=5)
+                connected = state.returncode == 0 and state.stdout.strip() == "device"
+            except subprocess.TimeoutExpired:
+                connected = False
+        if self.loaded and connected != bool(self.device.get("connected")):
+            self.refresh()
+            return True
+        return False
+
     def select(self, selected: List[str]) -> None:
         with self.lock:
             known = {album["id"] for artist in self.artists for album in artist["albums"]}
@@ -364,6 +410,26 @@ class State:
 
 
 STATE = State()
+
+
+class Idle:
+    """La pagina manda un segnale ogni pochi secondi; senza segnali il server si chiude."""
+
+    def __init__(self):
+        self.last = time.time()
+
+    def ping(self) -> None:
+        self.last = time.time()
+
+    def watch(self, timeout: int) -> None:
+        while True:
+            time.sleep(5)
+            if not JOB.running and time.time() - self.last > timeout:
+                print("Pagina chiusa: arrivederci.")
+                os._exit(0)
+
+
+IDLE = Idle()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -399,7 +465,12 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/state":
             self.send_json(STATE.view())
         elif path == "/api/progress":
+            IDLE.ping()
             self.send_json(JOB.snapshot())
+        elif path == "/api/ping":
+            IDLE.ping()
+            changed = STATE.poll_device()
+            self.send_json({"changed": changed, "app": "lettore-sync"})
         else:
             self.send(404, b"", "text/plain")
 
@@ -433,19 +504,41 @@ class Handler(BaseHTTPRequestHandler):
             self.send(404, b"", "text/plain")
 
 
+def already_running(url: str) -> bool:
+    try:
+        with urllib.request.urlopen(url + "api/ping", timeout=2) as response:
+            return json.load(response).get("app") == "lettore-sync"
+    except (OSError, ValueError):
+        return False
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Sincronizza Lettore")
+    parser.add_argument("--no-browser", action="store_true", help="non aprire il browser")
+    parser.add_argument("--idle-exit", type=int, default=0, metavar="SECONDI",
+                        help="chiude il server quando la pagina resta chiusa per questo tempo")
+    args = parser.parse_args()
+
+    url = f"http://127.0.0.1:{PORT}/"
+    if already_running(url):
+        # Secondo avvio: basta riportare in primo piano la pagina.
+        if not args.no_browser:
+            webbrowser.open(url)
+        return
+
     print("Sincronizza Lettore")
     print(f"Libreria: {LIBRARY}")
     if not LIBRARY.is_dir():
         print("Cartella della libreria non trovata. Imposta LETTORE_LIBRARY.")
         sys.exit(1)
-    print("Lettura della libreria…")
-    STATE.refresh()
+    # La pagina si apre subito e mostra "Lettura…" mentre la libreria viene letta.
+    threading.Thread(target=STATE.refresh, daemon=True).start()
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    url = f"http://127.0.0.1:{PORT}/"
-    print(f"Aperto nel browser: {url}")
-    print("Per chiudere: ctrl+C o chiudi questa finestra.")
-    threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+    print(f"In ascolto su {url}")
+    if args.idle_exit:
+        threading.Thread(target=IDLE.watch, args=(args.idle_exit,), daemon=True).start()
+    if not args.no_browser:
+        threading.Timer(0.3, lambda: webbrowser.open(url)).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

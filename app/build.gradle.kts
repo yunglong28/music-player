@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "eu.alessandroylongo.lettore"
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
         applicationId = "eu.alessandroylongo.lettore"
