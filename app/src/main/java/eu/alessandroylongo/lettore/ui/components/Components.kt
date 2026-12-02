@@ -138,21 +138,10 @@ fun Message(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** Pulsante testuale piatto, usato in dialoghi e barra comandi. */
+/** Pulsante dei dialoghi: stesso stile argentato dei comandi di riproduzione. */
 @Composable
 fun TextButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    Box(
-        modifier
-            .background(if (pressed) Palette.Selection else Color.Transparent)
-            .border(Metrics.Hairline, Palette.Rule)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        BasicText(text, style = Type.Row.copy(color = if (pressed) Palette.OnSelection else Palette.Ink))
-    }
+    SilverTextButton(text, onClick, modifier)
 }
 
 /** Livello della batteria in percentuale, aggiornato dal sistema. */

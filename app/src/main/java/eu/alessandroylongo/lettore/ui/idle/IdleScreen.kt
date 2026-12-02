@@ -36,15 +36,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-private const val GRID = 32
+private const val GRID = 40
 private const val FRAME_MS = 50L // 20 fotogrammi al secondo: fluido e leggero
 
 /**
- * Schermata di riposo: nero, con la copertina ricomposta da pixel bianchi sparsi.
+ * Schermata di riposo: nero, con la copertina ricomposta dai suoi colori in pixel sparsi.
  * Sullo schermo AMOLED del Galaxy A6 i pixel neri sono spenti, quindi consuma poco;
  * il disegno si sposta lentamente per non segnare il pannello.
  */
@@ -53,8 +52,8 @@ fun IdleScreen(cover: ImageBitmap?, key: String?, title: String, artist: String,
     val cells by produceState(emptyList<PixelCell>(), cover, key) {
         value = withContext(Dispatchers.Default) {
             val seed = key?.hashCode() ?: 0
-            val luma = cover?.let { lumaGrid(it.asAndroidBitmap()) } ?: discLuma(GRID, seed)
-            sparseCells(luma, GRID, seed = seed)
+            val colors = cover?.let { colorGrid(it.asAndroidBitmap()) } ?: discColors(GRID, seed)
+            sparseCells(colors, GRID, seed = seed)
         }
     }
     var time by remember { mutableFloatStateOf(0f) }
@@ -84,12 +83,13 @@ fun IdleScreen(cover: ImageBitmap?, key: String?, title: String, artist: String,
             for (pixel in cells) {
                 val age = time - pixel.birth
                 if (age <= 0f) continue
-                val fadeIn = min(1f, age / 0.6f)
-                val pulse = 0.35f + 0.65f * max(0f, sin(time * pixel.speed + pixel.phase))
+                val fadeIn = min(1f, age / 0.8f)
+                // Pulsazione leggera: l'immagine resta leggibile.
+                val pulse = 0.7f + 0.3f * sin(time * pixel.speed + pixel.phase)
                 drawRect(
-                    color = Color.White.copy(alpha = fadeIn * pulse),
+                    color = Color(pixel.color).copy(alpha = fadeIn * pulse),
                     topLeft = origin + Offset(pixel.x * cell, pixel.y * cell),
-                    size = Size(cell * 0.78f, cell * 0.78f),
+                    size = Size(cell * 0.82f, cell * 0.82f),
                 )
             }
         }
@@ -110,19 +110,13 @@ fun IdleScreen(cover: ImageBitmap?, key: String?, title: String, artist: String,
     }
 }
 
-/** Luminosità media per cella, da una copertina ridotta alla griglia. */
-private fun lumaGrid(source: Bitmap): FloatArray {
+/** Colore medio per cella, da una copertina ridotta alla griglia. */
+private fun colorGrid(source: Bitmap): IntArray {
     // Le copertine possono arrivare come bitmap hardware, non leggibili pixel per pixel.
     val isHardware = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && source.config == Bitmap.Config.HARDWARE
     val software = if (isHardware) source.copy(Bitmap.Config.ARGB_8888, false) else source
     val small = Bitmap.createScaledBitmap(software, GRID, GRID, true)
     val pixels = IntArray(GRID * GRID)
     small.getPixels(pixels, 0, GRID, 0, 0, GRID, GRID)
-    return FloatArray(pixels.size) { i ->
-        val c = pixels[i]
-        val r = (c shr 16 and 0xFF) / 255f
-        val g = (c shr 8 and 0xFF) / 255f
-        val b = (c and 0xFF) / 255f
-        0.2126f * r + 0.7152f * g + 0.0722f * b
-    }
+    return pixels
 }

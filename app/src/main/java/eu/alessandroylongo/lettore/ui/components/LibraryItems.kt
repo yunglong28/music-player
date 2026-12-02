@@ -171,10 +171,10 @@ fun MiniPlayer(
                 BasicText(state.title, style = Type.Tile, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 BasicText(state.artist, style = Type.Tile.copy(color = Palette.InkSoft), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            IconButton(onPlayPause) {
-                PixelIcon(if (state.isPlaying) PixelShapes.Pause else PixelShapes.Play, Palette.Selection, Metrics.IconPixelLarge)
-            }
-            IconButton(onNext) { PixelIcon(PixelShapes.Next, Palette.Selection, Metrics.IconPixelLarge) }
+            SilverIconButton(if (state.isPlaying) PixelShapes.Pause else PixelShapes.Play, 44.dp, 3.dp, onPlayPause)
+            Spacer(Modifier.width(8.dp))
+            SilverIconButton(PixelShapes.Next, 44.dp, 3.dp, onNext)
+            Spacer(Modifier.width(10.dp))
         }
     }
 }

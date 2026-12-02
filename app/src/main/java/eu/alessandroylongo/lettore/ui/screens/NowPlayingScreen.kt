@@ -40,7 +40,8 @@ import eu.alessandroylongo.lettore.playback.PlayerUiState
 import eu.alessandroylongo.lettore.ui.components.Cover
 import eu.alessandroylongo.lettore.ui.components.IconButton
 import eu.alessandroylongo.lettore.ui.components.Message
-import eu.alessandroylongo.lettore.ui.components.PixelIcon
+import eu.alessandroylongo.lettore.ui.components.SilverIconButton
+import eu.alessandroylongo.lettore.ui.components.SilverTextButton
 import eu.alessandroylongo.lettore.ui.components.PixelShapes
 import eu.alessandroylongo.lettore.ui.formatTime
 import eu.alessandroylongo.lettore.ui.theme.Metrics
@@ -132,20 +133,29 @@ fun NowPlayingScreen(state: PlayerUiState, track: Track?, actions: NowPlayingAct
                 BasicText("-" + formatTime((state.durationMs - state.positionMs).coerceAtLeast(0)), style = Type.Meta)
             }
             Row(
-                Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                Modifier.fillMaxWidth().padding(top = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ModeToggle(stringResource(R.string.mode_shuffle), state.shuffle, actions.onToggleShuffle)
-                IconButton(actions.onPrevious) { PixelIcon(PixelShapes.Previous, Palette.Selection, Metrics.IconPixelTransport) }
-                IconButton(actions.onPlayPause) {
-                    PixelIcon(if (state.isPlaying) PixelShapes.Pause else PixelShapes.Play, Palette.Selection, Metrics.IconPixelTransport)
-                }
-                IconButton(actions.onNext) { PixelIcon(PixelShapes.Next, Palette.Selection, Metrics.IconPixelTransport) }
-                ModeToggle(
+                SilverIconButton(PixelShapes.Previous, 60.dp, Metrics.IconPixelLarge, actions.onPrevious)
+                SilverIconButton(
+                    if (state.isPlaying) PixelShapes.Pause else PixelShapes.Play,
+                    76.dp,
+                    Metrics.IconPixelTransport,
+                    actions.onPlayPause,
+                )
+                SilverIconButton(PixelShapes.Next, 60.dp, Metrics.IconPixelLarge, actions.onNext)
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            ) {
+                SilverTextButton(stringResource(R.string.mode_shuffle), actions.onToggleShuffle, active = state.shuffle, role = Role.Switch)
+                SilverTextButton(
                     stringResource(if (state.repeatMode == Player.REPEAT_MODE_ONE) R.string.mode_repeat_one else R.string.mode_repeat),
-                    state.repeatMode != Player.REPEAT_MODE_OFF,
                     actions.onCycleRepeat,
+                    active = state.repeatMode != Player.REPEAT_MODE_OFF,
+                    role = Role.Switch,
                 )
             }
         }
@@ -181,19 +191,6 @@ private fun Link(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
-}
-
-/** Interruttore testuale piccolo: pieno quando attivo. */
-@Composable
-private fun ModeToggle(label: String, active: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .clickable(role = Role.Switch, onClick = onClick)
-            .background(if (active) Palette.Selection else Palette.Screen)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-    ) {
-        BasicText(label, style = Type.Meta.copy(color = if (active) Palette.OnSelection else Palette.InkFaint))
-    }
 }
 
 /** Barra di avanzamento piatta: un tocco salta al punto corrispondente. */
