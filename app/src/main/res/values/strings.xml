@@ -16,15 +16,8 @@
     <string name="playlist_empty">Playlist vuota. Tieni premuto un brano per aggiungerlo.</string>
     <string name="playlist_default_name">Playlist %1$d</string>
 
-    <string name="position_of">%1$d di %2$d</string>
-    <string name="shuffle_on">Casuale: sì</string>
-    <string name="shuffle_off">Casuale: no</string>
-    <string name="repeat_off">Ripeti: no</string>
-    <string name="repeat_all">Ripeti: tutti</string>
-    <string name="repeat_one">Ripeti: uno</string>
     <string name="nothing_playing">Nessun brano in riproduzione</string>
 
-    <string name="control_menu">Menu</string>
 
     <string name="loading">Lettura della libreria</string>
     <string name="library_empty">Nessun brano trovato. Copia i file nella cartella Music del telefono o della scheda SD.</string>
@@ -35,11 +28,29 @@
     <string name="dialog_cancel">Annulla</string>
     <string name="dialog_create">Crea</string>
     <string name="dialog_delete">Elimina</string>
-    <string name="dialog_remove">Rimuovi</string>
     <string name="dialog_new_playlist">Nome della playlist</string>
     <string name="dialog_delete_playlist">Eliminare la playlist «%1$s»?</string>
-    <string name="dialog_remove_track">Rimuovere «%1$s» dalla playlist?</string>
 
     <string name="unknown_artist">Artista sconosciuto</string>
     <string name="unknown_album">Album sconosciuto</string>
+    <string name="mode_shuffle">Casuale</string>
+    <string name="mode_repeat">Ripeti</string>
+    <string name="mode_repeat_one">Ripeti 1</string>
+    <string name="up_next">Prossimo · %1$s</string>
+    <string name="queue_end">Fine della coda</string>
+    <string name="queue_open">Coda</string>
+    <string name="queue_title">Coda</string>
+    <string name="queue_now">In riproduzione</string>
+    <string name="queue_next">Prossimi</string>
+    <string name="queue_shuffle_note">Con Casuale attivo l\'ordine non si può cambiare.</string>
+    <string name="track_count">%1$d brani</string>
+    <string name="action_play_next">Riproduci dopo</string>
+    <string name="action_add_to_queue">Aggiungi in coda</string>
+    <string name="action_add_to_playlist">Aggiungi a playlist</string>
+    <string name="action_remove_from_playlist">Rimuovi dalla playlist</string>
+    <string name="action_remove_from_queue">Rimuovi dalla coda</string>
+    <string name="action_go_to_album">Vai all\'album</string>
+    <string name="action_go_to_artist">Vai all\'artista</string>
+    <string name="idle_hint">Tocca per tornare</string>
+    <string name="album_count">%1$d album</string>
 </resources>

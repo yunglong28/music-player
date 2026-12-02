@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -87,28 +88,38 @@ fun MenuRow(
     }
 }
 
-/** Barra in cima al display: brano in corso, titolo della schermata, batteria. */
+/**
+ * Barra in alto: freccia indietro (se si può risalire), titolo, batteria.
+ * La freccia ha un'area di tocco ampia: è il gesto più frequente.
+ */
 @Composable
-fun Header(title: String, isPlaying: Boolean, battery: Int) {
+fun Header(title: String, canGoBack: Boolean, battery: Int, onBack: () -> Unit) {
     Column {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = Metrics.RowPaddingH, vertical = 8.dp),
+                .height(Metrics.HeaderHeight),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Larghezza fissa a sinistra uguale alla batteria: il titolo resta centrato.
-            Box(Modifier.width(Metrics.IconPixelSmall * 12)) {
-                if (isPlaying) PixelIcon(PixelShapes.Play, Palette.InkSoft, Metrics.IconPixelSmall)
+            Box(
+                Modifier
+                    .width(Metrics.HeaderSide)
+                    .fillMaxHeight()
+                    .then(if (canGoBack) Modifier.clickable(role = Role.Button, onClick = onBack) else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (canGoBack) BasicText("‹", style = Type.Title.copy(color = Palette.Ink))
             }
             BasicText(
                 title,
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                style = Type.Header.copy(textAlign = TextAlign.Center),
+                modifier = Modifier.weight(1f),
+                style = Type.Header.copy(color = Palette.Ink, textAlign = TextAlign.Center),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            PixelIcon(PixelShapes.battery(battery), Palette.InkSoft, Metrics.IconPixelSmall)
+            Box(Modifier.width(Metrics.HeaderSide), contentAlignment = Alignment.Center) {
+                PixelIcon(PixelShapes.battery(battery), Palette.InkSoft, Metrics.IconPixelSmall)
+            }
         }
         Box(
             Modifier
@@ -141,48 +152,6 @@ fun TextButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit)
         contentAlignment = Alignment.Center,
     ) {
         BasicText(text, style = Type.Row.copy(color = if (pressed) Palette.OnSelection else Palette.Ink))
-    }
-}
-
-/**
- * Comandi provvisori sotto il display. Questa zona è riservata al sistema di
- * navigazione definitivo (ghiera o tasti fisici), ancora da decidere.
- */
-@Composable
-fun ControlBar(
-    modifier: Modifier = Modifier,
-    isPlaying: Boolean,
-    menuLabel: String,
-    onMenu: () -> Unit,
-    onPrevious: () -> Unit,
-    onPlayPause: () -> Unit,
-    onNext: () -> Unit,
-) {
-    Row(
-        modifier,
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ControlKey(onMenu) { color -> BasicText(menuLabel, style = Type.Control.copy(color = color)) }
-        ControlKey(onPrevious) { color -> PixelIcon(PixelShapes.Previous, color, Metrics.IconPixelLarge) }
-        ControlKey(onPlayPause) { color ->
-            PixelIcon(if (isPlaying) PixelShapes.Pause else PixelShapes.Play, color, Metrics.IconPixelLarge)
-        }
-        ControlKey(onNext) { color -> PixelIcon(PixelShapes.Next, color, Metrics.IconPixelLarge) }
-    }
-}
-
-@Composable
-private fun ControlKey(onClick: () -> Unit, content: @Composable (Color) -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    Box(
-        Modifier
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 18.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        content(if (pressed) Palette.InkFaint else Palette.Selection)
     }
 }
 

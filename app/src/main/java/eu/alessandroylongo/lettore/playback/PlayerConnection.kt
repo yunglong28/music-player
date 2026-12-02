@@ -36,6 +36,17 @@ data class PlayerUiState(
     val isPlaying: Boolean = false,
     val shuffle: Boolean = false,
     val repeatMode: Int = Player.REPEAT_MODE_OFF,
+    /** Brani successivi nell'ordine in cui verranno suonati (anche con Casuale). */
+    val upNext: List<QueueEntry> = emptyList(),
+)
+
+@Immutable
+data class QueueEntry(
+    /** Posizione nella coda del player, per saltare, spostare o rimuovere. */
+    val index: Int,
+    val key: String,
+    val title: String,
+    val artist: String,
 )
 
 /**
@@ -90,6 +101,25 @@ class PlayerConnection(context: Context, private val scope: CoroutineScope) {
         }
     }
 
+    /** Subito dopo il brano corrente, anche con Casuale attivo. */
+    fun playNext(tracks: List<Track>) = sendQueueCommand(QueueCommands.PlayNext, tracks)
+
+    /** In fondo alla coda. */
+    fun addToQueue(tracks: List<Track>) = sendQueueCommand(QueueCommands.AddToQueue, tracks)
+
+    fun skipTo(queueIndex: Int) = withController {
+        it.seekTo(queueIndex, 0L)
+        it.play()
+    }
+
+    fun removeFromQueue(queueIndex: Int) = withController { it.removeMediaItem(queueIndex) }
+
+    fun moveInQueue(from: Int, to: Int) = withController { it.moveMediaItem(from, to) }
+
+    private fun sendQueueCommand(command: androidx.media3.session.SessionCommand, tracks: List<Track>) = withController {
+        if (tracks.isNotEmpty()) it.sendCustomCommand(command, QueueCommands.args(tracks.map { track -> track.key }))
+    }
+
     fun release() = MediaController.releaseFuture(future)
 
     private fun withController(block: (MediaController) -> Unit) {
@@ -106,17 +136,27 @@ class PlayerConnection(context: Context, private val scope: CoroutineScope) {
     /** Eventi del player più un battito per la barra di avanzamento, solo durante la riproduzione. */
     private fun Player.uiStates(): Flow<PlayerUiState> = callbackFlow {
         val player = this@uiStates
+        var upNext = player.upNext()
         val listener = object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
-                trySend(player.toUiState())
+                if (events.containsAny(
+                        Player.EVENT_TIMELINE_CHANGED,
+                        Player.EVENT_MEDIA_ITEM_TRANSITION,
+                        Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+                        Player.EVENT_REPEAT_MODE_CHANGED,
+                    )
+                ) {
+                    upNext = player.upNext()
+                }
+                trySend(player.toUiState(upNext))
             }
         }
         player.addListener(listener)
-        trySend(player.toUiState())
+        trySend(player.toUiState(upNext))
         val ticker = launch {
             while (isActive) {
                 delay(TICK_MS)
-                if (player.isPlaying) trySend(player.toUiState())
+                if (player.isPlaying) trySend(player.toUiState(upNext))
             }
         }
         awaitClose {
@@ -126,7 +166,24 @@ class PlayerConnection(context: Context, private val scope: CoroutineScope) {
     }
 }
 
-internal fun Player.toUiState(): PlayerUiState {
+private const val UP_NEXT_LIMIT = 500
+
+internal fun Player.upNext(): List<QueueEntry> {
+    val order = currentTimeline.playOrder(shuffleModeEnabled)
+    val position = order.indexOf(currentMediaItemIndex)
+    if (position < 0) return emptyList()
+    return order.drop(position + 1).take(UP_NEXT_LIMIT).map { index ->
+        val item = getMediaItemAt(index)
+        QueueEntry(
+            index = index,
+            key = item.mediaId,
+            title = item.mediaMetadata.title?.toString().orEmpty(),
+            artist = item.mediaMetadata.artist?.toString().orEmpty(),
+        )
+    }
+}
+
+internal fun Player.toUiState(upNext: List<QueueEntry> = emptyList()): PlayerUiState {
     val item = currentMediaItem
     val metadata = mediaMetadata
     return PlayerUiState(
@@ -142,5 +199,6 @@ internal fun Player.toUiState(): PlayerUiState {
         isPlaying = isPlaying,
         shuffle = shuffleModeEnabled,
         repeatMode = repeatMode,
+        upNext = upNext,
     )
 }

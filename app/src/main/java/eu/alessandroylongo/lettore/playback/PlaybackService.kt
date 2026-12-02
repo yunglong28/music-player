@@ -2,6 +2,7 @@ package eu.alessandroylongo.lettore.playback
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.os.Bundle
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -9,6 +10,9 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import eu.alessandroylongo.lettore.MainActivity
@@ -145,6 +149,40 @@ class PlaybackService : MediaSessionService() {
                 if (item.localConfiguration != null) item else library?.byKey?.get(item.mediaId)?.toMediaItem()
             }
             return Futures.immediateFuture(resolved.toMutableList())
+        }
+
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): MediaSession.ConnectionResult =
+            MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                .setAvailableSessionCommands(
+                    MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                        .add(QueueCommands.PlayNext)
+                        .add(QueueCommands.AddToQueue)
+                        .build(),
+                )
+                .build()
+
+        override fun onCustomCommand(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            customCommand: SessionCommand,
+            args: Bundle,
+        ): ListenableFuture<SessionResult> {
+            val next = when (customCommand.customAction) {
+                QueueCommands.ACTION_PLAY_NEXT -> true
+                QueueCommands.ACTION_ADD_TO_QUEUE -> false
+                else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
+            }
+            val library = applicationContext.graph.library.library.value
+            val player = session.player as? ExoPlayer
+            val keys = args.getStringArrayList(QueueCommands.EXTRA_KEYS).orEmpty()
+            if (library == null || player == null) {
+                return Futures.immediateFuture(SessionResult(SessionError.ERROR_INVALID_STATE))
+            }
+            player.enqueue(keys.mapNotNull { library.byKey[it]?.toMediaItem() }, next)
+            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
     }
 

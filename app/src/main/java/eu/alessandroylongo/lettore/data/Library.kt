@@ -18,6 +18,8 @@ data class Track(
     val discNumber: Int,
     val trackNumber: Int,
     val durationMs: Long,
+    /** 0 se il tag manca. */
+    val year: Int = 0,
 ) {
     /**
      * Chiave stabile del brano. Gli id di MediaStore cambiano se la scheda SD
@@ -40,7 +42,10 @@ data class Album(
     val title: String,
     val artist: String,
     val tracks: List<Track>,
-)
+) {
+    val year: Int = tracks.maxOfOrNull { it.year } ?: 0
+    val durationMs: Long = tracks.sumOf { it.durationMs }
+}
 
 @Immutable
 data class Artist(

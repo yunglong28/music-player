@@ -9,13 +9,13 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import eu.alessandroylongo.lettore.data.ArtworkLoader
 import eu.alessandroylongo.lettore.data.Library
 import eu.alessandroylongo.lettore.data.Playlist
 import eu.alessandroylongo.lettore.data.PlaylistOps
 import eu.alessandroylongo.lettore.data.Track
 import eu.alessandroylongo.lettore.graph
 import eu.alessandroylongo.lettore.playback.PlayerConnection
-import eu.alessandroylongo.lettore.ui.theme.Metrics
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
@@ -40,6 +40,11 @@ class MainViewModel(
 
     var dialog by mutableStateOf<DialogState?>(null)
         private set
+
+    init {
+        // Libreria cambiata: una copertina prima assente può esserci ora.
+        viewModelScope.launch { library.collect { graph.artwork.forgetMissing() } }
+    }
 
     // --- Navigazione ---
 
@@ -80,9 +85,19 @@ class MainViewModel(
         }
     }
 
-    suspend fun artwork(key: String): ImageBitmap? {
-        val track = library.value?.byKey?.get(key) ?: return null
-        return graph.artwork.load(track, Metrics.ArtworkPx)
+    suspend fun artwork(track: Track, size: ArtworkLoader.Size): ImageBitmap? = graph.artwork.load(track, size)
+
+    fun track(key: String?): Track? = key?.let { library.value?.byKey?.get(it) }
+
+    /** Album e artista del brano in riproduzione, per i collegamenti nella schermata. */
+    fun openAlbumOf(key: String?) {
+        val track = track(key) ?: return
+        push(Route.AlbumTracks(track.albumId))
+    }
+
+    fun openArtistOf(key: String?) {
+        val track = track(key) ?: return
+        push(Route.ArtistAlbums(track.albumArtist))
     }
 
     // --- Riproduzione ---
@@ -99,7 +114,36 @@ class MainViewModel(
         showNowPlaying()
     }
 
+    fun playNext(keys: List<String>) {
+        player.playNext(keys.mapNotNull(::track))
+        dialog = null
+    }
+
+    fun addToQueue(keys: List<String>) {
+        player.addToQueue(keys.mapNotNull(::track))
+        dialog = null
+    }
+
+    fun requestActions(title: String, tracks: List<Track>, inPlaylist: PlaylistPosition? = null) {
+        if (tracks.isNotEmpty()) dialog = DialogState.Actions(title, tracks.map { it.key }, inPlaylist)
+    }
+
+    fun requestQueueActions(queueIndex: Int, title: String) {
+        dialog = DialogState.QueueActions(queueIndex, title)
+    }
+
+    fun removeFromQueue(queueIndex: Int) {
+        player.removeFromQueue(queueIndex)
+        dialog = null
+    }
+
     // --- Playlist ---
+
+    /** Dal menu azioni: sceglie la playlist nella schermata dedicata. */
+    fun choosePlaylist(keys: List<String>) {
+        dialog = null
+        push(Route.AddToPlaylist(keys))
+    }
 
     /** Brani della playlist presenti in libreria, con la loro posizione nella playlist salvata. */
     fun resolve(playlist: Playlist): List<IndexedValue<Track>> =
@@ -128,10 +172,6 @@ class MainViewModel(
     fun deletePlaylist(playlistId: String) {
         graph.playlists.delete(playlistId)
         dialog = null
-    }
-
-    fun requestRemoveFromPlaylist(playlistId: String, index: Int, title: String) {
-        dialog = DialogState.RemoveFromPlaylist(playlistId, index, title)
     }
 
     fun removeFromPlaylist(playlistId: String, index: Int) {

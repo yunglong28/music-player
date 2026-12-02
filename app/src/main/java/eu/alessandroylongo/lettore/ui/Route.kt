@@ -3,7 +3,8 @@ package eu.alessandroylongo.lettore.ui
 import kotlinx.serialization.Serializable
 
 /**
- * Le schermate del lettore. La navigazione è una pila: Menu torna indietro di un livello.
+ * Le schermate del lettore. La navigazione è una pila: indietro, la freccia in alto
+ * o lo scorrimento verso il basso in riproduzione risalgono di un livello.
  * Serializzabile, così la pila sopravvive quando Android chiude l'app per liberare memoria.
  */
 @Serializable
@@ -19,10 +20,21 @@ sealed class Route {
     @Serializable data class PlaylistTracks(val playlistId: String) : Route()
     @Serializable data class AddToPlaylist(val trackKeys: List<String>) : Route()
     @Serializable data object NowPlaying : Route()
+    @Serializable data object Queue : Route()
 }
 
+/** Brano dentro una playlist salvata: serve per offrire "Rimuovi dalla playlist". */
+data class PlaylistPosition(val playlistId: String, val index: Int)
+
 sealed interface DialogState {
+    /** Menu di un brano o di un album: riproduci dopo, in coda, playlist. */
+    data class Actions(
+        val title: String,
+        val trackKeys: List<String>,
+        val inPlaylist: PlaylistPosition? = null,
+    ) : DialogState
+
+    data class QueueActions(val queueIndex: Int, val title: String) : DialogState
     data class NewPlaylist(val pendingKeys: List<String>) : DialogState
     data class DeletePlaylist(val playlistId: String, val name: String) : DialogState
-    data class RemoveFromPlaylist(val playlistId: String, val index: Int, val title: String) : DialogState
 }

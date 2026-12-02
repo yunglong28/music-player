@@ -86,6 +86,7 @@ class LibraryRepository(private val context: Context) {
             add(MediaStore.Audio.Media.ALBUM_ID)
             add(MediaStore.Audio.Media.TRACK)
             add(MediaStore.Audio.Media.DURATION)
+            add(MediaStore.Audio.Media.YEAR)
             if (hasAlbumArtist) add(ALBUM_ARTIST)
             add(DATA)
         }.toTypedArray()
@@ -108,6 +109,7 @@ class LibraryRepository(private val context: Context) {
             val albumIdCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
             val trackCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
             val durationCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+            val yearCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.YEAR)
             val albumArtistCol = if (hasAlbumArtist) cursor.getColumnIndex(ALBUM_ARTIST) else -1
             val dataCol = cursor.getColumnIndex(DATA)
 
@@ -133,6 +135,7 @@ class LibraryRepository(private val context: Context) {
                     discNumber = rawTrack / 1000,
                     trackNumber = title.first,
                     durationMs = cursor.getLong(durationCol),
+                    year = cursor.getInt(yearCol),
                 )
             }
         }
