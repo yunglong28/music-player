@@ -104,6 +104,9 @@ class PlayerConnection(context: Context, private val scope: CoroutineScope) {
     /** Subito dopo il brano corrente, anche con Casuale attivo. */
     fun playNext(tracks: List<Track>) = sendQueueCommand(QueueCommands.PlayNext, tracks)
 
+    /** Casuale da un elenco, con le regole applicate dal servizio. */
+    fun playShuffled(tracks: List<Track>) = sendQueueCommand(QueueCommands.PlayShuffled, tracks)
+
     /** In fondo alla coda. */
     fun addToQueue(tracks: List<Track>) = sendQueueCommand(QueueCommands.AddToQueue, tracks)
 

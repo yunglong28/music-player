@@ -63,6 +63,8 @@ class NowPlayingActions(
     val onNext: () -> Unit,
     val onToggleShuffle: () -> Unit,
     val onCycleRepeat: () -> Unit,
+    /** Esclude (true) o rimette (false) il brano corrente in Casuale. */
+    val onToggleExcluded: (Boolean) -> Unit,
 )
 
 /**
@@ -70,7 +72,7 @@ class NowPlayingActions(
  * cliccabili, avanzamento, comandi e prossimo brano. Si chiude con ⌄ o scorrendo verso il basso.
  */
 @Composable
-fun NowPlayingScreen(state: PlayerUiState, track: Track?, actions: NowPlayingActions) {
+fun NowPlayingScreen(state: PlayerUiState, track: Track?, excluded: Boolean, actions: NowPlayingActions) {
     val scope = rememberCoroutineScope()
     val offset = remember { Animatable(0f) }
     val closeThreshold = with(LocalDensity.current) { 140.dp.toPx() }
@@ -157,6 +159,13 @@ fun NowPlayingScreen(state: PlayerUiState, track: Track?, actions: NowPlayingAct
                     stringResource(if (state.repeatMode == Player.REPEAT_MODE_ONE) R.string.mode_repeat_one else R.string.mode_repeat),
                     actions.onCycleRepeat,
                     active = state.repeatMode != Player.REPEAT_MODE_OFF,
+                    role = Role.Switch,
+                )
+                // "Non voglio più questo brano in Casuale".
+                SilverTextButton(
+                    stringResource(if (excluded) R.string.mode_excluded else R.string.mode_exclude),
+                    { actions.onToggleExcluded(!excluded) },
+                    active = excluded,
                     role = Role.Switch,
                 )
             }

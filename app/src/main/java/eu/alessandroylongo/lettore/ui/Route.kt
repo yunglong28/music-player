@@ -22,10 +22,11 @@ sealed class Route {
     @Serializable data class AddToPlaylist(val trackKeys: List<String>) : Route()
     @Serializable data object NowPlaying : Route()
     @Serializable data object Queue : Route()
+    @Serializable data object ShuffleRules : Route()
 
     /** Sezioni principali, raggiungibili dal menu laterale: mostrano ☰ invece di ‹. */
     val isSection: Boolean
-        get() = this == CoverFlow || this == Artists || this == Albums || this == Songs || this == Playlists || this == Queue
+        get() = this == CoverFlow || this == Artists || this == Albums || this == Songs || this == Playlists || this == Queue || this == ShuffleRules
 }
 
 /** Brano dentro una playlist salvata: serve per offrire "Rimuovi dalla playlist". */

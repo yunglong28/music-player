@@ -50,4 +50,12 @@
     <string name="action_go_to_artist">Vai all\'artista</string>
     <string name="idle_hint">Tocca per tornare</string>
     <string name="album_count">%1$d album</string>
+    <string name="menu_shuffle_rules">Regole Casuale</string>
+    <string name="rules_intro">Casuale salta i brani esclusi e propone prima quelli che non ascolti da una settimana.</string>
+    <string name="rules_excluded">Esclusi da Casuale</string>
+    <string name="rules_none">Nessun brano escluso. Usa Escludi nella riproduzione, o ⋯ su un brano.</string>
+    <string name="mode_exclude">Escludi</string>
+    <string name="mode_excluded">Escluso</string>
+    <string name="action_exclude">Non in Casuale</string>
+    <string name="action_include">Rimetti in Casuale</string>
 </resources>

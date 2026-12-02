@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
-import kotlin.random.Random
 
 class MainViewModel(
     app: Application,
@@ -131,8 +130,23 @@ class MainViewModel(
 
     fun shuffle(tracks: List<Track>) {
         if (tracks.isEmpty()) return
-        player.play(tracks, Random.nextInt(tracks.size), shuffle = true)
+        player.playShuffled(tracks)
         showNowPlaying()
+    }
+
+    // --- Regole di Casuale ---
+
+    val shuffleRules = graph.shuffle.data
+
+    /**
+     * Esclude un brano da Casuale, o lo rimette. Se è il brano in ascolto e Casuale è attivo,
+     * passa subito al successivo: "non lo voglio più" vale anche adesso.
+     */
+    fun setShuffleExcluded(key: String, excluded: Boolean) {
+        graph.shuffle.setExcluded(key, excluded)
+        dialog = null
+        val now = player.state.value
+        if (excluded && now.key == key && now.shuffle) player.next()
     }
 
     fun playNext(keys: List<String>) {

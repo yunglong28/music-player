@@ -22,10 +22,12 @@ import androidx.media3.session.SessionCommand
 object QueueCommands {
     const val ACTION_PLAY_NEXT = "eu.alessandroylongo.lettore.PLAY_NEXT"
     const val ACTION_ADD_TO_QUEUE = "eu.alessandroylongo.lettore.ADD_TO_QUEUE"
+    const val ACTION_PLAY_SHUFFLED = "eu.alessandroylongo.lettore.PLAY_SHUFFLED"
     const val EXTRA_KEYS = "keys"
 
     val PlayNext = SessionCommand(ACTION_PLAY_NEXT, Bundle.EMPTY)
     val AddToQueue = SessionCommand(ACTION_ADD_TO_QUEUE, Bundle.EMPTY)
+    val PlayShuffled = SessionCommand(ACTION_PLAY_SHUFFLED, Bundle.EMPTY)
 
     fun args(keys: List<String>) = Bundle().apply { putStringArrayList(EXTRA_KEYS, ArrayList(keys)) }
 }

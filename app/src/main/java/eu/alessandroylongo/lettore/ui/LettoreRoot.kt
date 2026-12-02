@@ -4,6 +4,9 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +45,7 @@ import eu.alessandroylongo.lettore.ui.components.Message
 import eu.alessandroylongo.lettore.ui.components.MiniPlayer
 import eu.alessandroylongo.lettore.ui.idle.IdleControls
 import eu.alessandroylongo.lettore.ui.idle.IdleScreen
+import eu.alessandroylongo.lettore.ui.idle.PixelVeil
 import eu.alessandroylongo.lettore.ui.screens.ActionItem
 import eu.alessandroylongo.lettore.ui.screens.ActionsDialog
 import eu.alessandroylongo.lettore.ui.screens.AlbumGrid
@@ -55,6 +59,7 @@ import eu.alessandroylongo.lettore.ui.screens.NowPlayingActions
 import eu.alessandroylongo.lettore.ui.screens.NowPlayingScreen
 import eu.alessandroylongo.lettore.ui.screens.QueueActions
 import eu.alessandroylongo.lettore.ui.screens.QueueScreen
+import eu.alessandroylongo.lettore.ui.screens.ShuffleRulesScreen
 import eu.alessandroylongo.lettore.ui.screens.TrackList
 import eu.alessandroylongo.lettore.ui.screens.TrackListActions
 import eu.alessandroylongo.lettore.ui.theme.Palette
@@ -62,6 +67,8 @@ import kotlinx.coroutines.delay
 
 /** Dopo quanto, senza tocchi e con la musica in corso, compare la schermata di riposo. */
 private const val IDLE_AFTER_MS = 20_000L
+private const val VEIL_IN_MS = 240
+private const val VEIL_OUT_MS = 320
 
 /**
  * Struttura a tutto schermo: intestazione con freccia indietro, contenuto,
@@ -84,6 +91,20 @@ fun LettoreRoot(
     var lastTouch by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
     var idle by remember { mutableStateOf(false) }
     var drawerOpen by remember { mutableStateOf(false) }
+
+    // Passaggio a quadretti: il velo copre, si cambia schermata sotto, il velo si ritira.
+    var shownIdle by remember { mutableStateOf(false) }
+    val veil = remember { Animatable(0f) }
+    LaunchedEffect(idle) {
+        if (idle == shownIdle) {
+            // Passaggio interrotto a metà da un altro tocco: il velo si ritira e basta.
+            veil.animateTo(0f, tween(VEIL_OUT_MS, easing = LinearEasing))
+            return@LaunchedEffect
+        }
+        veil.animateTo(1f, tween(VEIL_IN_MS, easing = LinearEasing))
+        shownIdle = idle
+        veil.animateTo(0f, tween(VEIL_OUT_MS, easing = LinearEasing))
+    }
     LaunchedEffect(player.isPlaying, lastTouch, idle) {
         if (player.isPlaying && !idle) {
             delay(IDLE_AFTER_MS)
@@ -123,7 +144,13 @@ fun LettoreRoot(
             ) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 if (route == Route.NowPlaying) {
-                    NowPlayingScreen(player, currentTrack, nowPlayingActions(vm, player))
+                    val rules by vm.shuffleRules.collectAsStateWithLifecycle()
+                    NowPlayingScreen(
+                        state = player,
+                        track = currentTrack,
+                        excluded = player.key != null && player.key in rules.excluded,
+                        actions = nowPlayingActions(vm, player),
+                    )
                 } else {
                     StatusStrip(
                         title = routeTitle(route, library, playlists),
@@ -158,7 +185,7 @@ fun LettoreRoot(
             }
             }
 
-            if (idle) {
+            if (shownIdle) {
                 val cover by produceState<ImageBitmap?>(null, currentTrack?.albumId) {
                     value = currentTrack?.let { vm.artwork(it, ArtworkLoader.Size.Small) }
                 }
@@ -176,6 +203,7 @@ fun LettoreRoot(
                     ),
                 )
             }
+            if (veil.value > 0f) PixelVeil(veil.value)
         }
     }
 
@@ -196,6 +224,7 @@ private fun drawerItems(vm: MainViewModel, route: Route, library: Library?, clos
         section(stringResource(R.string.menu_songs), Route.Songs),
         section(stringResource(R.string.menu_playlists), Route.Playlists),
         section(stringResource(R.string.queue_title), Route.Queue),
+        section(stringResource(R.string.menu_shuffle_rules), Route.ShuffleRules),
         DrawerItem(stringResource(R.string.menu_shuffle), selected = false) {
             library?.let { vm.shuffle(it.songs) }
             close()
@@ -214,6 +243,7 @@ private fun nowPlayingActions(vm: MainViewModel, player: PlayerUiState) = NowPla
     onNext = vm.player::next,
     onToggleShuffle = vm.player::toggleShuffle,
     onCycleRepeat = vm.player::cycleRepeat,
+    onToggleExcluded = { excluded -> player.key?.let { vm.setShuffleExcluded(it, excluded) } },
 )
 
 @Composable
@@ -354,6 +384,14 @@ private fun RouteContent(
             ),
         )
 
+        Route.ShuffleRules -> {
+            val rules by vm.shuffleRules.collectAsStateWithLifecycle()
+            ShuffleRulesScreen(
+                excluded = rules.excluded.mapNotNull { library.byKey[it] }.sortedBy { it.title.lowercase() },
+                onMore = { vm.requestActions(it.title, listOf(it)) },
+            )
+        }
+
         // Gestita a tutto schermo in LettoreRoot.
         Route.NowPlaying -> Unit
     }
@@ -373,10 +411,12 @@ private fun routeTitle(route: Route, library: Library?, playlists: List<Playlist
     is Route.AddToPlaylist -> stringResource(R.string.add_to_playlist)
     Route.NowPlaying -> stringResource(R.string.menu_now_playing)
     Route.Queue -> stringResource(R.string.queue_title)
+    Route.ShuffleRules -> stringResource(R.string.menu_shuffle_rules)
 }
 
 @Composable
 private fun DialogHost(vm: MainViewModel, playlistCount: Int) {
+    val rules by vm.shuffleRules.collectAsStateWithLifecycle()
     when (val dialog = vm.dialog) {
         null -> Unit
         is DialogState.Actions -> {
@@ -394,6 +434,10 @@ private fun DialogHost(vm: MainViewModel, playlistCount: Int) {
                         })
                     }
                     if (single && first != null) {
+                        val excluded = first.key in rules.excluded
+                        add(ActionItem(stringResource(if (excluded) R.string.action_include else R.string.action_exclude)) {
+                            vm.setShuffleExcluded(first.key, !excluded)
+                        })
                         add(ActionItem(stringResource(R.string.action_go_to_album)) {
                             vm.dismissDialog()
                             vm.push(Route.AlbumTracks(first.albumId))
