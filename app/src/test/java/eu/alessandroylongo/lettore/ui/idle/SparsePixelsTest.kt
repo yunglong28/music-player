@@ -49,4 +49,9 @@ class SparsePixelsTest {
         val cells = sparseCells(discColors(grid, 5), grid, seed = 5, assembleSeconds = 4f)
         assertTrue(cells.all { it.birth in 0f..4f })
     }
+
+    @Test
+    fun `uniform black cover stays dark`() {
+        assertTrue(sparseCells(IntArray(grid * grid) { black }, grid, seed = 2).isEmpty())
+    }
 }

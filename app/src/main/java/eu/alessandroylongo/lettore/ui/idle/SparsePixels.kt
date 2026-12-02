@@ -47,13 +47,16 @@ fun sparseCells(
     val luma = FloatArray(colors.size) { luminance(colors[it]) }
     val min = luma.minOrNull() ?: 0f
     val max = luma.maxOrNull() ?: 1f
-    val range = (max - min).takeIf { it > 0.05f } ?: 1f
+    // Copertina quasi uniforme: niente contrasto da allargare, vale la luminosità assoluta.
+    val flat = max - min < 0.05f
+    val offset = if (flat) 0f else min
+    val range = if (flat) 1f else max - min
     val random = Random(seed)
     val cells = ArrayList<PixelCell>()
     for (y in 0 until grid) {
         for (x in 0 until grid) {
             val i = y * grid + x
-            val normalized = ((luma[i] - min) / range).coerceIn(0f, 1f)
+            val normalized = ((luma[i] - offset) / range).coerceIn(0f, 1f)
             val chance = if (normalized < 0.04f) 0f else floor + (density - floor) * normalized.pow(0.8f)
             if (random.nextFloat() < chance) {
                 cells += PixelCell(
