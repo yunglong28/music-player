@@ -1,22 +1,20 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
 
 android {
     namespace = "eu.alessandroylongo.lettore"
-    compileSdk = 35
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
         applicationId = "eu.alessandroylongo.lettore"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // Ogni build della CI ha un numero crescente: gli aggiornamenti si installano sopra.
+        versionCode = providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toIntOrNull() ?: 1
+        versionName = "0.2.0"
     }
 
     // Una sola chiave per debug e release: gli aggiornamenti si installano
@@ -36,7 +34,10 @@ android {
             signingConfig = signingConfigs.getByName("lettore")
         }
         release {
-            isMinifyEnabled = false
+            // R8: APK più piccolo e avvio più rapido sul telefono vecchio.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("lettore")
         }
     }
@@ -59,12 +60,6 @@ android {
         abortOnError = true
         warningsAsErrors = false
         checkDependencies = false
-    }
-}
-
-kotlin {
-    compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_17)
     }
 }
 

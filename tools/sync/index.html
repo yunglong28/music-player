@@ -25,6 +25,7 @@
   button { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--rule); padding: 6px 14px; cursor: pointer; }
   button:hover { border-color: var(--sel); }
   button:active, button.primary { background: var(--sel); color: var(--screen); border-color: var(--sel); }
+  button.toggled { background: var(--sel); color: var(--screen); border-color: var(--sel); }
   button.primary:disabled { background: var(--groove); border-color: var(--groove); color: var(--soft); cursor: default; }
   .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; background: var(--faint); }
   .dot.on { background: var(--sel); }
@@ -65,7 +66,8 @@
 
   <div class="panel">
     <div class="bar">
-      <input id="search" placeholder="Cerca artista o album" autocomplete="off">
+      <input id="search" placeholder="Cerca artista o album  ( / )" autocomplete="off">
+      <button id="filter" title="Mostra solo ciò che è sul telefono">Sul telefono</button>
       <button id="all">Tutto</button>
       <button id="none">Niente</button>
       <button id="reload" title="Rilegge libreria e telefono">Ricarica</button>
@@ -108,6 +110,7 @@
 <script>
 const $ = (id) => document.getElementById(id);
 let state = null;
+let onlyPhone = false;
 let selected = new Set();
 const open = new Set();
 
@@ -128,6 +131,7 @@ async function api(path, body) {
 }
 
 function apply(data) {
+  if (data.loading) { setTimeout(() => api('/api/state').then(apply), 400); return; }
   state = data;
   selected = new Set(data.selected);
   render();
@@ -157,11 +161,12 @@ function render() {
   const rows = [];
   for (const artist of state.artists) {
     const albums = artist.albums.filter((a) =>
-      !query || artist.name.toLowerCase().includes(query) || a.title.toLowerCase().includes(query));
+      (!query || artist.name.toLowerCase().includes(query) || a.title.toLowerCase().includes(query)) &&
+      (!onlyPhone || a.present > 0));
     if (!albums.length) continue;
     const on = artist.albums.filter((a) => selected.has(a.id)).length;
     const box = on === 0 ? '' : on === artist.albums.length ? 'on' : 'part';
-    const expanded = open.has(artist.name) || !!query;
+    const expanded = open.has(artist.name) || !!query || onlyPhone;
     const size = artist.albums.reduce((s, a) => s + a.size, 0);
     rows.push(`<div class="row artist" data-artist="${esc(artist.name)}">
       <span class="chev">${expanded ? '▾' : '▸'}</span>
@@ -224,6 +229,11 @@ $('list').addEventListener('click', (event) => {
 });
 
 $('search').addEventListener('input', render);
+$('filter').onclick = () => { onlyPhone = !onlyPhone; $('filter').classList.toggle('toggled', onlyPhone); render(); };
+document.addEventListener('keydown', (e) => {
+  if (e.key === '/' && document.activeElement !== $('search')) { e.preventDefault(); $('search').focus(); }
+  if (e.key === 'Escape') { $('search').value = ''; $('search').blur(); render(); }
+});
 $('all').onclick = () => setSelection(new Set(state.artists.flatMap((a) => a.albums.map((b) => b.id))));
 $('none').onclick = () => setSelection(new Set());
 $('reload').onclick = async () => {
@@ -254,9 +264,16 @@ async function start() {
 async function poll() {
   const job = await api('/api/progress');
   $('phase').textContent = job.phase || 'Sincronizzazione';
-  $('current').textContent = job.current || ' ';
-  $('fill').style.width = job.total ? `${Math.round(job.done / job.total * 100)}%` : '0';
-  $('count').textContent = job.total ? `${job.done} di ${job.total}` : ' ';
+  $('current').textContent = job.current || '\u00a0';
+  const fraction = job.bytesTotal ? job.bytesDone / job.bytesTotal : (job.total ? job.done / job.total : 0);
+  $('fill').style.width = `${Math.round(fraction * 100)}%`;
+  const parts = [];
+  if (job.total) parts.push(`${job.done} di ${job.total} brani`);
+  if (job.bytesTotal) parts.push(`${gb(job.bytesDone)} di ${gb(job.bytesTotal)}`);
+  if (job.running && job.remaining != null) {
+    parts.push(job.remaining < 60 ? 'meno di un minuto' : `circa ${Math.round(job.remaining / 60)} min`);
+  }
+  $('count').textContent = parts.join(' · ') || '\u00a0';
   $('errors').textContent = job.errors.join('\n');
   if (job.running) return setTimeout(poll, 400);
   $('summary').textContent = job.summary;
@@ -269,6 +286,17 @@ $('close').onclick = async () => {
 };
 
 api('/api/state').then(apply);
+
+// Battito: tiene vivo il server e si accorge quando il telefono viene collegato o staccato.
+setInterval(async () => {
+  try {
+    const ping = await api('/api/ping');
+    if (ping.changed) apply(await api('/api/state'));
+  } catch (e) {
+    $('device').innerHTML = '<span class="dot"></span>Sincronizza Lettore è stato chiuso. Riaprilo da Applicazioni.';
+    $('sync').disabled = true;
+  }
+}, 2500);
 </script>
 </body>
 </html>

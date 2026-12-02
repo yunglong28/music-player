@@ -49,7 +49,7 @@ Comportamenti curati:
 
 ## Qualità
 
-`./gradlew testDebugUnitTest lintDebug`: test su libreria, playlist e formattazione, più l'analisi statica Android. La CI li esegue a ogni push e blocca la build se falliscono.
+`./gradlew testDebugUnitTest lintDebug` e `python3 -m unittest discover -s tools/sync`: test su libreria, playlist, formattazione e sincronizzazione (con un telefono simulato), più l'analisi statica Android. La CI li esegue a ogni push e blocca la build se falliscono.
 
 ## Build
 
@@ -77,15 +77,26 @@ xattr -dr com.apple.quarantine .   # solo la prima volta, sblocca adb
 
 ## Caricare la musica dal Mac
 
-Con il telefono collegato, doppio clic su `tools/sync/Sincronizza Lettore.command`. Si apre una pagina nel browser con la libreria dell'app Musica:
+**Installazione, una volta sola:**
 
-- spunta artisti o album, poi **Sincronizza**;
-- il telefono contiene esattamente ciò che è spuntato, nella cartella `Music/Lettore`; prima di togliere album chiede conferma, e i file sul Mac non vengono mai toccati;
-- dalla seconda volta copia solo le differenze;
-- i file Apple Lossless (ALAC) e quelli protetti (`.m4p`) vengono saltati e segnalati: Android non li riproduce;
-- i file senza tag (per esempio i WAV) prendono artista e album dalle cartelle.
+```
+cd ~/Documents/GitHub/music-player
+tools/sync/make-app.sh
+```
 
-Funziona con Python e `afinfo` già presenti su macOS, e con `adb` in `~/Downloads/platform-tools`. La libreria predefinita è `~/Music/Music/Media.localized/Music`; un'altra si imposta con `LETTORE_LIBRARY`.
+Crea **Sincronizza Lettore** in Applicazioni (trascinala nel Dock per averla a portata di mano). Gli aggiornamenti arrivano con `git pull`, senza rifare l'app.
+
+**Uso:** collega il telefono e apri l'app. Si apre una pagina nel browser con la libreria dell'app Musica.
+
+- spunta artisti o album, poi **Sincronizza**; `/` cerca, **Sul telefono** mostra solo ciò che è già copiato;
+- il telefono contiene esattamente ciò che è spuntato, in `Music/Lettore`; prima di togliere album chiede conferma, e i file sul Mac non vengono mai toccati;
+- copia solo le differenze, un album alla volta, con avanzamento in MB e tempo stimato;
+- il collegamento del telefono viene rilevato da solo;
+- i file Apple Lossless (ALAC) e protetti (`.m4p`) vengono saltati e segnalati: Android non li riproduce;
+- i file senza tag (per esempio i WAV) prendono artista e album dalle cartelle;
+- chiudendo la pagina, l'app si chiude da sola dopo 45 secondi.
+
+Requisiti già presenti su macOS: Python 3 e `afinfo`; `adb` in `~/Downloads/platform-tools`. Libreria predefinita `~/Music/Music/Media.localized/Music`, modificabile con `LETTORE_LIBRARY`. Registro: `~/Library/Logs/Sincronizza Lettore.log`.
 
 ## Alleggerire il telefono (Galaxy A6 2018)
 
