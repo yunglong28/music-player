@@ -52,7 +52,10 @@ import kotlinx.coroutines.withContext
 import kotlin.math.min
 import kotlin.math.sin
 
-private const val FRAME_MS = 50L // 20 fotogrammi al secondo: fluido e leggero
+private const val FRAME_MS = 66L // 15 fotogrammi al secondo: migliaia di punti restano leggeri
+
+/** Passaggi dell'onda di luce al secondo: uno ogni otto secondi circa. */
+private const val WAVE_SPEED = 0.12f
 
 /** Comandi disponibili dalla schermata di riposo, senza tornare all'app. */
 class IdleControls(
@@ -73,9 +76,9 @@ fun IdleScreen(state: PlayerUiState, cover: ImageBitmap?, controls: IdleControls
     val cells by produceState(emptyList<PixelCell>(), cover, state.key) {
         value = withContext(Dispatchers.Default) {
             val seed = state.key?.hashCode() ?: 0
-            val colors = cover?.let { coverColors(it.asAndroidBitmap(), PIXEL_GRID) }
-                ?: discColors(PIXEL_GRID, seed, background.toArgb())
-            sparseCells(colors, PIXEL_GRID, background = background.toArgb(), seed = seed)
+            val colors = cover?.let { coverColors(it.asAndroidBitmap(), DOT_COLUMNS, DOT_ROWS) }
+                ?: discColors(DOT_COLUMNS, seed, background.toArgb(), DOT_ROWS)
+            sparseCells(colors, DOT_COLUMNS, DOT_ROWS, background = background.toArgb(), seed = seed)
         }
     }
     var time by remember { mutableFloatStateOf(0f) }
@@ -105,19 +108,25 @@ fun IdleScreen(state: PlayerUiState, cover: ImageBitmap?, controls: IdleControls
         ) {
             val side = min(maxWidth.value, maxHeight.value).dp
             Canvas(Modifier.size(side)) {
-                val cell = size.width / PIXEL_GRID
+                val step = size.width / DOT_COLUMNS
+                val rowStep = size.height / DOT_ROWS
+                val radius = step * DOT_DIAMETER / 2
                 // Deriva lentissima, contro il segno sul pannello AMOLED.
-                val drift = cell * 0.8f
+                val drift = step * 0.8f
                 val origin = Offset(drift * sin(time / 41f), drift * sin(time / 53f + 1.3f))
-                for (pixel in cells) {
-                    val age = time - pixel.birth
+                for (dot in cells) {
+                    val age = time - dot.birth
                     if (age <= 0f) continue
-                    val fadeIn = min(1f, age / 0.8f)
-                    val pulse = 0.75f + 0.25f * sin(time * pixel.speed + pixel.phase)
-                    drawRect(
-                        color = Color(pixel.color).copy(alpha = fadeIn * pulse),
-                        topLeft = origin + Offset(pixel.x * cell, pixel.y * cell),
-                        size = Size(cell * 0.82f, cell * 0.82f),
+                    // Comparsa: il punto nasce un po' più grande e si assesta, come battuto dalla testina.
+                    val settle = min(1f, age / 0.35f)
+                    val fadeIn = min(1f, age / 0.25f)
+                    // Onda di luce che attraversa l'immagine da sinistra a destra, lenta.
+                    val wave = sin(6.2832f * (time * WAVE_SPEED - dot.x.toFloat() / DOT_COLUMNS) + dot.phase * 0.15f)
+                    val shimmer = 0.78f + 0.22f * wave
+                    drawCircle(
+                        color = Color(dot.color).copy(alpha = fadeIn * shimmer),
+                        radius = radius * (1.6f - 0.6f * settle),
+                        center = origin + Offset((dot.x + 0.5f) * step, (dot.y + 0.5f) * rowStep),
                     )
                 }
             }

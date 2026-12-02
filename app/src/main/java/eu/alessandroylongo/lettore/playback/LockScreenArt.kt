@@ -9,7 +9,8 @@ import androidx.compose.ui.graphics.toArgb
 import eu.alessandroylongo.lettore.data.ArtworkLoader
 import eu.alessandroylongo.lettore.data.Track
 import eu.alessandroylongo.lettore.graph
-import eu.alessandroylongo.lettore.ui.idle.PIXEL_GRID
+import eu.alessandroylongo.lettore.ui.idle.DOT_COLUMNS
+import eu.alessandroylongo.lettore.ui.idle.DOT_ROWS
 import eu.alessandroylongo.lettore.ui.idle.coverColors
 import eu.alessandroylongo.lettore.ui.idle.discColors
 import eu.alessandroylongo.lettore.ui.idle.renderPixelArt
@@ -34,10 +35,11 @@ class LockScreenArt(private val context: Context) {
         withContext(Dispatchers.Default) {
             val seed = track.albumId.hashCode()
             val paper = Palette.Screen.toArgb()
-            val colors = cover?.let { coverColors(it.asAndroidBitmap(), PIXEL_GRID) } ?: discColors(PIXEL_GRID, seed, paper)
-            val cells = sparseCells(colors, PIXEL_GRID, background = paper, seed = seed)
+            val colors = cover?.let { coverColors(it.asAndroidBitmap(), DOT_COLUMNS, DOT_ROWS) }
+                ?: discColors(DOT_COLUMNS, seed, paper, DOT_ROWS)
+            val cells = sparseCells(colors, DOT_COLUMNS, DOT_ROWS, background = paper, seed = seed)
             val (width, height) = screenSize()
-            val art = renderPixelArt(cells, PIXEL_GRID, width, height, paper)
+            val art = renderPixelArt(cells, DOT_COLUMNS, DOT_ROWS, width, height, paper)
             runCatching {
                 WallpaperManager.getInstance(context).setBitmap(art, null, true, WallpaperManager.FLAG_LOCK)
             }
