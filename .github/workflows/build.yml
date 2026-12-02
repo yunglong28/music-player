@@ -23,6 +23,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      - name: Test sync tool
+        run: python3 -m unittest discover -s tools/sync -v
+
       - name: Test, lint, build
         run: bash ./gradlew --no-daemon testDebugUnitTest lintDebug assembleRelease
 
