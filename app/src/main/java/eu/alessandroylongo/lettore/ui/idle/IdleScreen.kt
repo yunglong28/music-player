@@ -1,5 +1,7 @@
 package eu.alessandroylongo.lettore.ui.idle
 
+import android.graphics.Bitmap
+import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -28,9 +30,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -107,6 +111,8 @@ fun IdleScreen(state: PlayerUiState, cover: ImageBitmap?, controls: IdleControls
             contentAlignment = Alignment.Center,
         ) {
             val side = min(maxWidth.value, maxHeight.value).dp
+            val cache = remember(cells) { DotCache() }
+            val assembledAt = remember(cells) { (cells.maxOfOrNull { it.birth } ?: 0f) + 0.4f }
             Canvas(Modifier.size(side)) {
                 val step = size.width / DOT_COLUMNS
                 val rowStep = size.height / DOT_ROWS
@@ -114,6 +120,26 @@ fun IdleScreen(state: PlayerUiState, cover: ImageBitmap?, controls: IdleControls
                 // Deriva lentissima, contro il segno sul pannello AMOLED.
                 val drift = step * 0.8f
                 val origin = Offset(drift * sin(time / 41f), drift * sin(time / 53f + 1.3f))
+
+                // Punti tutti comparsi: un'immagine sola e una banda di luce che scorre.
+                // Ridisegnare migliaia di punti a ogni fotogramma è troppo per il Galaxy A6.
+                if (time >= assembledAt && cells.isNotEmpty()) {
+                    val image = cache.get(cells, size.width.toInt(), size.height.toInt(), step, rowStep, radius)
+                    drawImage(image, topLeft = origin)
+                    val travel = (time * WAVE_SPEED) % 1f
+                    val center = (travel * 1.6f - 0.3f) * size.width
+                    drawRect(
+                        Brush.horizontalGradient(
+                            0f to Color.Transparent,
+                            0.5f to background.copy(alpha = 0.28f),
+                            1f to Color.Transparent,
+                            startX = center - size.width * 0.3f,
+                            endX = center + size.width * 0.3f,
+                        ),
+                    )
+                    return@Canvas
+                }
+
                 for (dot in cells) {
                     val age = time - dot.birth
                     if (age <= 0f) continue
@@ -174,6 +200,29 @@ fun IdleScreen(state: PlayerUiState, cover: ImageBitmap?, controls: IdleControls
                 modifier = Modifier.padding(bottom = 20.dp),
                 style = Type.Meta.copy(color = Palette.InkFaint),
             )
+        }
+    }
+}
+
+/** Immagine dei punti già comparsi, ricreata solo se cambia la copertina o la misura. */
+private class DotCache {
+    private var image: ImageBitmap? = null
+    private var width = 0
+    private var height = 0
+
+    fun get(cells: List<PixelCell>, width: Int, height: Int, step: Float, rowStep: Float, radius: Float): ImageBitmap {
+        image?.let { if (width == this.width && height == this.height) return it }
+        val bitmap = Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        for (dot in cells) {
+            paint.color = dot.color
+            canvas.drawCircle((dot.x + 0.5f) * step, (dot.y + 0.5f) * rowStep, radius, paint)
+        }
+        return bitmap.asImageBitmap().also {
+            image = it
+            this.width = width
+            this.height = height
         }
     }
 }
