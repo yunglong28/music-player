@@ -10,7 +10,7 @@ android {
 
     defaultConfig {
         applicationId = "eu.alessandroylongo.lettore"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 35
         // Ogni build della CI ha un numero crescente: gli aggiornamenti si installano sopra.
         versionCode = providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toIntOrNull() ?: 1
