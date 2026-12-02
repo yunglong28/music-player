@@ -56,6 +56,12 @@
   .dialog h2 { font: 32px/1.1 Mondwest, serif; font-weight: 400; margin: 0 0 12px; }
   .dialog ul { margin: 8px 0 0; padding-left: 22px; max-height: 260px; overflow: auto; color: var(--soft); }
   .dialog .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+  .settings { margin-top: 16px; font-size: 22px; }
+  .setting { display: flex; align-items: center; gap: 12px; padding: 4px 0; }
+  .setting .label { width: 110px; color: var(--soft); flex: none; }
+  .setting .value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .setting .value.missing { color: #791F1F; }
+  .choices { display: flex; gap: 8px; flex-wrap: wrap; }
   .errors { color: #791F1F; font-size: 20px; margin-top: 10px; white-space: pre-wrap; }
 </style>
 </head>
@@ -63,6 +69,18 @@
 <main>
   <h1>Sincronizza Lettore</h1>
   <div class="sub" id="device">Lettura…</div>
+
+  <div class="settings">
+    <div class="setting">
+      <span class="label">Libreria</span>
+      <span class="value" id="library">…</span>
+      <button id="changeLibrary">Cambia</button>
+    </div>
+    <div class="setting" id="targetRow">
+      <span class="label">Copia su</span>
+      <span class="choices" id="targets"></span>
+    </div>
+  </div>
 
   <div class="panel">
     <div class="bar">
@@ -137,7 +155,19 @@ function apply(data) {
   render();
 }
 
+function renderSettings() {
+  const lib = $('library');
+  lib.textContent = state.libraryFound ? state.library : `${state.library} · non trovata: collega il disco o cambia cartella`;
+  lib.classList.toggle('missing', !state.libraryFound);
+  lib.title = state.library;
+  const targets = state.device.targets || [];
+  $('targetRow').style.display = targets.length > 1 ? '' : 'none';
+  $('targets').innerHTML = targets.map((t) =>
+    `<button data-target="${esc(t.id)}" class="${t.id === state.device.target ? 'toggled' : ''}">${esc(t.label)} · ${gb(t.free)} liberi</button>`).join('');
+}
+
 function renderDevice() {
+  renderSettings();
   const d = state.device;
   $('device').innerHTML = d.connected
     ? `<span class="dot on"></span>${esc(d.model)} collegato · ${gb(d.free)} liberi`
@@ -229,6 +259,16 @@ $('list').addEventListener('click', (event) => {
 });
 
 $('search').addEventListener('input', render);
+$('changeLibrary').onclick = async () => {
+  $('library').textContent = 'Scegli la cartella nella finestra di macOS…';
+  try { apply(await api('/api/library', {})); } catch (e) { alert(e.message); }
+};
+$('targets').addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-target]');
+  if (!button || button.dataset.target === state.device.target) return;
+  $('device').textContent = 'Lettura della destinazione…';
+  try { apply(await api('/api/target', { id: button.dataset.target })); } catch (e) { alert(e.message); }
+});
 $('filter').onclick = () => { onlyPhone = !onlyPhone; $('filter').classList.toggle('toggled', onlyPhone); render(); };
 document.addEventListener('keydown', (e) => {
   if (e.key === '/' && document.activeElement !== $('search')) { e.preventDefault(); $('search').focus(); }

@@ -15,14 +15,14 @@ HERE = Path(__file__).resolve().parent
 FAKE_ADB = textwrap.dedent("""\
     #!/bin/bash
     P="$FAKE_PHONE"
-    map() { local s="${1//\\/sdcard/$P/sdcard}"; echo "${s//\\/data\\/local\\/tmp/$P/tmp}"; }
+    map() { local s="${1//\\/sdcard/$P/sdcard}"; s="${s//\\/storage/$P/storage}"; echo "${s//\\/data\\/local\\/tmp/$P/tmp}"; }
     case "$1" in
       get-state) echo device ;;
       push) shift; dst="$(map "${@: -1}")"; set -- "${@:1:$#-1}"
             if [[ "$dst" == */ ]]; then mkdir -p "$dst"; cp "$@" "$dst"; else mkdir -p "$(dirname "$dst")"; cp "$1" "$dst"; fi ;;
       reboot) echo reboot >> "$P/log" ;;
       shell) shift; cmd="$(map "$*")"; getprop() { echo SM-A600FN; }
-             cd "$P"; PATH="$P/bin:$PATH" eval "$cmd" | sed "s#$P/sdcard#/sdcard#g" ;;
+             cd "$P"; PATH="$P/bin:$PATH" eval "$cmd" | sed "s#$P/sdcard#/sdcard#g; s#$P/storage#/storage#g" ;;
     esac
 """)
 
@@ -41,6 +41,7 @@ class SyncTest(unittest.TestCase):
         self.library = self.tmp / "lib"
         self.phone = self.tmp / "phone"
         (self.phone / "sdcard").mkdir(parents=True)
+        (self.phone / "storage" / "ABCD-1234").mkdir(parents=True)
         (self.phone / "tmp").mkdir()
         (self.phone / "bin").mkdir()
         am = self.phone / "bin" / "am"
@@ -110,6 +111,36 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(["Cindy Lee/Diamond Jubilee/01 Diamond Jubilee.wav"], self.phone_files())
         self.assertFalse((self.phone / "sdcard/Music/Lettore/Burial").exists(), "cartelle vuote rimosse")
         self.assertIn("MEDIA_SCANNER_SCAN_FILE", (self.phone / "log").read_text())
+
+
+    def test_sd_card_is_offered_and_used(self):
+        s = self.s
+        s.STATE.refresh()
+        targets = s.STATE.device["targets"]
+        self.assertEqual(["internal", "sd:ABCD-1234"], [t["id"] for t in targets])
+        s.TARGET = "sd:ABCD-1234"
+        s.STATE.refresh()
+        self.assertEqual("/storage/ABCD-1234/Music/Lettore", s.REMOTE_ROOT)
+        s.STATE.select(["Burial/Rival Dealer"])
+        s.run_sync(s.STATE.plan())
+        sd = self.phone / "storage" / "ABCD-1234" / "Music" / "Lettore"
+        self.assertTrue((sd / "Burial" / "Rival Dealer" / "01 Rival Dealer.mp3").is_file())
+        self.assertEqual([], self.phone_files(), "la memoria interna resta intatta")
+
+    def test_missing_sd_falls_back_to_internal(self):
+        s = self.s
+        s.TARGET = "sd:FFFF-0000"
+        s.STATE.refresh()
+        self.assertEqual("internal", s.STATE.device["target"])
+        self.assertEqual("/sdcard/Music/Lettore", s.REMOTE_ROOT)
+
+    def test_missing_library_does_not_crash(self):
+        s = self.s
+        s.LIBRARY = self.tmp / "disco-esterno-scollegato"
+        s.STATE.refresh()
+        view = s.STATE.view()
+        self.assertFalse(view["libraryFound"])
+        self.assertEqual([], view["artists"])
 
 
 if __name__ == "__main__":

@@ -94,6 +94,8 @@ Crea **Sincronizza Lettore** in Applicazioni (trascinala nel Dock per averla a p
 - il collegamento del telefono viene rilevato da solo;
 - i file Apple Lossless (ALAC) e protetti (`.m4p`) vengono saltati e segnalati: Android non li riproduce;
 - i file senza tag (per esempio i WAV) prendono artista e album dalle cartelle;
+- **Libreria → Cambia** apre la finestra di macOS per scegliere la cartella, anche su un disco esterno; la scelta resta memorizzata, e se il disco non è collegato la pagina lo segnala;
+- **Copia su** sceglie fra memoria del telefono e scheda microSD, con lo spazio libero di ciascuna;
 - chiudendo la pagina, l'app si chiude da sola dopo 45 secondi.
 
 Requisiti già presenti su macOS: Python 3 e `afinfo`; `adb` in `~/Downloads/platform-tools`. Libreria predefinita `~/Music/Music/Media.localized/Music`, modificabile con `LETTORE_LIBRARY`. Registro: `~/Library/Logs/Sincronizza Lettore.log`.

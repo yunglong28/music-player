@@ -18,6 +18,7 @@ Solo libreria standard di Python 3.9 (quella di macOS) più adb e afinfo.
 
 import argparse
 import json
+import re
 import os
 import shlex
 import shutil
@@ -38,12 +39,32 @@ FONTS = REPO / "app" / "src" / "main" / "res" / "font"
 STATE_DIR = Path.home() / ".lettore-sync"
 SELECTION_FILE = STATE_DIR / "selection.json"
 CODEC_CACHE_FILE = STATE_DIR / "codecs.json"
+CONFIG_FILE = STATE_DIR / "config.json"
 
-LIBRARY = Path(os.environ.get(
-    "LETTORE_LIBRARY",
-    str(Path.home() / "Music" / "Music" / "Media.localized" / "Music"),
-))
-REMOTE_ROOT = os.environ.get("LETTORE_REMOTE", "/sdcard/Music/Lettore")
+DEFAULT_LIBRARY = Path.home() / "Music" / "Music" / "Media.localized" / "Music"
+INTERNAL_ROOT = "/sdcard/Music/Lettore"
+SD_PATTERN = re.compile(r"^[0-9A-F]{4}-[0-9A-F]{4}$")
+
+
+def _initial_library() -> Path:
+    """Variabile d'ambiente, poi cartella scelta nella pagina, poi quella dell'app Musica."""
+    if os.environ.get("LETTORE_LIBRARY"):
+        return Path(os.environ["LETTORE_LIBRARY"])
+    saved = _read_config().get("library")
+    return Path(saved) if saved else DEFAULT_LIBRARY
+
+
+def _read_config() -> Dict:
+    try:
+        return json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+LIBRARY = _initial_library()
+# Destinazione sul telefono: memoria interna o scheda SD, scelta nella pagina.
+TARGET = _read_config().get("target", "internal")
+REMOTE_ROOT = os.environ.get("LETTORE_REMOTE", INTERNAL_ROOT)
 PORT = int(os.environ.get("LETTORE_PORT", "8766"))
 
 PLAYABLE = {".mp3", ".m4a", ".aac", ".wav", ".flac", ".ogg", ".opus"}
@@ -102,13 +123,59 @@ def device_info() -> Dict:
             reason = "Sblocca il telefono e autorizza il debug USB"
         return {"connected": False, "reason": reason}
     model = adb_shell("getprop ro.product.model").strip()
-    free_kb = 0
-    df = adb_shell("df -k /sdcard").strip().splitlines()
+    targets = list_targets()
+    apply_target(targets)
+    current = next((t for t in targets if t["id"] == TARGET), targets[0])
+    return {"connected": True, "model": model, "free": current["free"], "targets": targets, "target": current["id"]}
+
+
+def free_bytes(path: str) -> int:
+    df = adb_shell(f"df -k {q(path)}").strip().splitlines()
     if len(df) >= 2:
         parts = df[-1].split()
         if len(parts) >= 4 and parts[3].isdigit():
-            free_kb = int(parts[3])
-    return {"connected": True, "model": model, "free": free_kb * 1024}
+            return int(parts[3]) * 1024
+    return 0
+
+
+def list_targets() -> List[Dict]:
+    """Memoria interna e, se inserita, la scheda SD (cartella /storage/XXXX-XXXX)."""
+    targets = [{"id": "internal", "label": "Telefono", "root": INTERNAL_ROOT, "free": free_bytes("/sdcard")}]
+    for name in adb_shell("ls /storage").split():
+        if SD_PATTERN.match(name):
+            base = f"/storage/{name}"
+            targets.append({"id": f"sd:{name}", "label": "Scheda SD", "root": f"{base}/Music/Lettore", "free": free_bytes(base)})
+    return targets
+
+
+def apply_target(targets: List[Dict]) -> None:
+    """Imposta la cartella di destinazione; se la scheda scelta non c'è, torna alla memoria interna."""
+    global REMOTE_ROOT, TARGET
+    if os.environ.get("LETTORE_REMOTE"):
+        return
+    chosen = next((t for t in targets if t["id"] == TARGET), None)
+    if chosen is None:
+        TARGET = "internal"
+        chosen = targets[0]
+    REMOTE_ROOT = chosen["root"]
+
+
+def save_config() -> None:
+    save_json(CONFIG_FILE, {"library": str(LIBRARY), "target": TARGET})
+
+
+def choose_library_folder() -> Optional[str]:
+    """Finestra nativa di macOS per scegliere la cartella, in primo piano sul browser."""
+    script = (
+        'tell application (path to frontmost application as text) to '
+        'POSIX path of (choose folder with prompt "Cartella della libreria musicale")'
+    )
+    try:
+        result = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    path = result.stdout.strip()
+    return path.rstrip("/") if result.returncode == 0 and path else None
 
 
 def remote_files() -> Dict[str, int]:
@@ -376,7 +443,8 @@ class State:
                     })
                 artists.append({"name": artist["name"], "albums": albums})
             return {
-                "library": str(LIBRARY), "remote": REMOTE_ROOT, "device": self.device,
+                "library": str(LIBRARY), "libraryFound": LIBRARY.is_dir(),
+                "remote": REMOTE_ROOT, "device": self.device,
                 "artists": artists, "selected": self.selected,
                 "plan": {k: plan[k] for k in ("deleteAlbums", "pushBytes", "deleteBytes", "selectedBytes")}
                 | {"pushCount": len(plan["push"]), "deleteCount": len(plan["delete"])},
@@ -475,10 +543,27 @@ class Handler(BaseHTTPRequestHandler):
             self.send(404, b"", "text/plain")
 
     def do_POST(self):
+        global LIBRARY, TARGET
         path = urllib.parse.urlparse(self.path).path
         if path == "/api/refresh":
             if JOB.running:
                 return self.send_json({"error": "Sincronizzazione in corso"}, 409)
+            STATE.refresh()
+            self.send_json(STATE.view())
+        elif path == "/api/library":
+            if JOB.running:
+                return self.send_json({"error": "Sincronizzazione in corso"}, 409)
+            chosen = choose_library_folder()
+            if chosen:
+                LIBRARY = Path(chosen)
+                save_config()
+                STATE.refresh()
+            self.send_json(STATE.view())
+        elif path == "/api/target":
+            if JOB.running:
+                return self.send_json({"error": "Sincronizzazione in corso"}, 409)
+            TARGET = self.read_json().get("id", "internal")
+            save_config()
             STATE.refresh()
             self.send_json(STATE.view())
         elif path == "/api/select":
@@ -492,7 +577,7 @@ class Handler(BaseHTTPRequestHandler):
             plan = STATE.plan()
             free = STATE.device.get("free", 0)
             if plan["pushBytes"] - plan["deleteBytes"] > free:
-                return self.send_json({"error": "Spazio insufficiente sul telefono"}, 409)
+                return self.send_json({"error": "Spazio insufficiente nella destinazione scelta"}, 409)
 
             def work():
                 run_sync(plan)
@@ -529,8 +614,8 @@ def main() -> None:
     print("Sincronizza Lettore")
     print(f"Libreria: {LIBRARY}")
     if not LIBRARY.is_dir():
-        print("Cartella della libreria non trovata. Imposta LETTORE_LIBRARY.")
-        sys.exit(1)
+        # Per esempio un disco esterno non collegato: la pagina lo segnala e permette di cambiarla.
+        print("Cartella della libreria non trovata: collegala o scegline un'altra dalla pagina.")
     # La pagina si apre subito e mostra "Lettura…" mentre la libreria viene letta.
     threading.Thread(target=STATE.refresh, daemon=True).start()
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
