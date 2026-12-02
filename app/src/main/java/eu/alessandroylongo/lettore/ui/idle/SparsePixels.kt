@@ -4,6 +4,9 @@ import kotlin.math.hypot
 import kotlin.math.pow
 import kotlin.random.Random
 
+/** Lato della griglia in celle: dettaglio sufficiente a riconoscere una copertina. */
+const val PIXEL_GRID = 40
+
 /** Un pixel acceso: posizione nella griglia, colore, momento di comparsa e ritmo della pulsazione. */
 data class PixelCell(
     val x: Int,

@@ -88,48 +88,6 @@ fun MenuRow(
     }
 }
 
-/**
- * Barra in alto: freccia indietro (se si può risalire), titolo, batteria.
- * La freccia ha un'area di tocco ampia: è il gesto più frequente.
- */
-@Composable
-fun Header(title: String, canGoBack: Boolean, battery: Int, onBack: () -> Unit) {
-    Column {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(Metrics.HeaderHeight),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                Modifier
-                    .width(Metrics.HeaderSide)
-                    .fillMaxHeight()
-                    .then(if (canGoBack) Modifier.clickable(role = Role.Button, onClick = onBack) else Modifier),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (canGoBack) BasicText("‹", style = Type.Title.copy(color = Palette.Ink))
-            }
-            BasicText(
-                title,
-                modifier = Modifier.weight(1f),
-                style = Type.Header.copy(color = Palette.Ink, textAlign = TextAlign.Center),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Box(Modifier.width(Metrics.HeaderSide), contentAlignment = Alignment.Center) {
-                PixelIcon(PixelShapes.battery(battery), Palette.InkSoft, Metrics.IconPixelSmall)
-            }
-        }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(Metrics.Hairline)
-                .background(Palette.Rule),
-        )
-    }
-}
-
 /** Testo centrato nel display, per stati vuoti e messaggi. */
 @Composable
 fun Message(text: String, modifier: Modifier = Modifier) {
@@ -142,29 +100,4 @@ fun Message(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun TextButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     SilverTextButton(text, onClick, modifier)
-}
-
-/** Livello della batteria in percentuale, aggiornato dal sistema. */
-@Composable
-fun rememberBatteryLevel(): State<Int> {
-    val context = LocalContext.current
-    val level = remember { mutableIntStateOf(100) }
-    DisposableEffect(context) {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, intent: Intent) {
-                val raw = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-                val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-                if (raw >= 0 && scale > 0) level.intValue = raw * 100 / scale
-            }
-        }
-        val sticky = ContextCompat.registerReceiver(
-            context,
-            receiver,
-            IntentFilter(Intent.ACTION_BATTERY_CHANGED),
-            ContextCompat.RECEIVER_NOT_EXPORTED,
-        )
-        sticky?.let { receiver.onReceive(context, it) }
-        onDispose { context.unregisterReceiver(receiver) }
-    }
-    return level
 }

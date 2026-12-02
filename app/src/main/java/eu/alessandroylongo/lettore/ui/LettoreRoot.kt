@@ -33,12 +33,11 @@ import eu.alessandroylongo.lettore.data.Library
 import eu.alessandroylongo.lettore.data.Playlist
 import eu.alessandroylongo.lettore.data.Track
 import eu.alessandroylongo.lettore.playback.PlayerUiState
-import eu.alessandroylongo.lettore.ui.components.Header
+import eu.alessandroylongo.lettore.ui.components.StatusStrip
 import eu.alessandroylongo.lettore.ui.components.LocalArtwork
 import eu.alessandroylongo.lettore.ui.components.MenuRow
 import eu.alessandroylongo.lettore.ui.components.Message
 import eu.alessandroylongo.lettore.ui.components.MiniPlayer
-import eu.alessandroylongo.lettore.ui.components.rememberBatteryLevel
 import eu.alessandroylongo.lettore.ui.idle.IdleScreen
 import eu.alessandroylongo.lettore.ui.screens.ActionItem
 import eu.alessandroylongo.lettore.ui.screens.ActionsDialog
@@ -74,7 +73,6 @@ fun LettoreRoot(
     val library by vm.library.collectAsStateWithLifecycle()
     val playlists by vm.playlists.collectAsStateWithLifecycle()
     val player by vm.player.state.collectAsStateWithLifecycle()
-    val battery by rememberBatteryLevel()
     val route = vm.stack.last()
     val currentTrack = vm.track(player.key)
 
@@ -116,11 +114,10 @@ fun LettoreRoot(
                 if (route == Route.NowPlaying) {
                     NowPlayingScreen(player, currentTrack, nowPlayingActions(vm, player))
                 } else {
-                    Header(
+                    StatusStrip(
                         title = routeTitle(route, library, playlists),
-                        canGoBack = vm.stack.size > 1,
-                        battery = battery,
-                        onBack = vm::pop,
+                        leading = if (vm.stack.size > 1) "‹" else null,
+                        onLeading = vm::pop,
                     )
                     Box(Modifier.fillMaxWidth().weight(1f)) {
                         val currentLibrary = library

@@ -1,7 +1,5 @@
 package eu.alessandroylongo.lettore.ui.idle
 
-import android.graphics.Bitmap
-import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -39,7 +37,6 @@ import kotlinx.coroutines.withContext
 import kotlin.math.min
 import kotlin.math.sin
 
-private const val GRID = 40
 private const val FRAME_MS = 50L // 20 fotogrammi al secondo: fluido e leggero
 
 /**
@@ -52,8 +49,8 @@ fun IdleScreen(cover: ImageBitmap?, key: String?, title: String, artist: String,
     val cells by produceState(emptyList<PixelCell>(), cover, key) {
         value = withContext(Dispatchers.Default) {
             val seed = key?.hashCode() ?: 0
-            val colors = cover?.let { colorGrid(it.asAndroidBitmap()) } ?: discColors(GRID, seed)
-            sparseCells(colors, GRID, seed = seed)
+            val colors = cover?.let { coverColors(it.asAndroidBitmap(), PIXEL_GRID) } ?: discColors(PIXEL_GRID, seed)
+            sparseCells(colors, PIXEL_GRID, seed = seed)
         }
     }
     var time by remember { mutableFloatStateOf(0f) }
@@ -73,7 +70,7 @@ fun IdleScreen(cover: ImageBitmap?, key: String?, title: String, artist: String,
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val side = min(size.width, size.height) * 0.78f
-            val cell = side / GRID
+            val cell = side / PIXEL_GRID
             // Deriva lentissima, qualche pixel in ogni direzione, contro il burn-in.
             val drift = cell * 1.5f
             val origin = Offset(
@@ -108,15 +105,4 @@ fun IdleScreen(cover: ImageBitmap?, key: String?, title: String, artist: String,
             BasicText(stringResource(R.string.idle_hint), style = Type.Meta.copy(color = Palette.InkSoft))
         }
     }
-}
-
-/** Colore medio per cella, da una copertina ridotta alla griglia. */
-private fun colorGrid(source: Bitmap): IntArray {
-    // Le copertine possono arrivare come bitmap hardware, non leggibili pixel per pixel.
-    val isHardware = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && source.config == Bitmap.Config.HARDWARE
-    val software = if (isHardware) source.copy(Bitmap.Config.ARGB_8888, false) else source
-    val small = Bitmap.createScaledBitmap(software, GRID, GRID, true)
-    val pixels = IntArray(GRID * GRID)
-    small.getPixels(pixels, 0, GRID, 0, 0, GRID, GRID)
-    return pixels
 }

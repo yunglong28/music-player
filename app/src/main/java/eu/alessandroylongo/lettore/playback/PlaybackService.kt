@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 class PlaybackService : MediaSessionService() {
 
     private var session: MediaSession? = null
+    private lateinit var lockScreenArt: LockScreenArt
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate() {
@@ -67,8 +68,10 @@ class PlaybackService : MediaSessionService() {
             .setCallback(ResolvingCallback())
             .build()
 
+        lockScreenArt = LockScreenArt(this)
         player.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
+                if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) updateLockScreen(player)
                 if (events.containsAny(
                         Player.EVENT_IS_PLAYING_CHANGED,
                         Player.EVENT_MEDIA_ITEM_TRANSITION,
@@ -108,6 +111,12 @@ class PlaybackService : MediaSessionService() {
         }
         session = null
         super.onDestroy()
+    }
+
+    private fun updateLockScreen(player: Player) {
+        val key = player.currentMediaItem?.mediaId ?: return
+        val track = applicationContext.graph.library.library.value?.byKey?.get(key) ?: return
+        scope.launch { lockScreenArt.show(track) }
     }
 
     private fun save() {

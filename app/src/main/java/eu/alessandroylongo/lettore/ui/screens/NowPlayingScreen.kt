@@ -41,6 +41,7 @@ import eu.alessandroylongo.lettore.ui.components.Cover
 import eu.alessandroylongo.lettore.ui.components.IconButton
 import eu.alessandroylongo.lettore.ui.components.Message
 import eu.alessandroylongo.lettore.ui.components.SilverIconButton
+import eu.alessandroylongo.lettore.ui.components.StatusStrip
 import eu.alessandroylongo.lettore.ui.components.SilverTextButton
 import eu.alessandroylongo.lettore.ui.components.PixelShapes
 import eu.alessandroylongo.lettore.ui.formatTime
@@ -94,15 +95,7 @@ fun NowPlayingScreen(state: PlayerUiState, track: Track?, actions: NowPlayingAct
                 )
             },
     ) {
-        Row(Modifier.fillMaxWidth().height(Metrics.HeaderHeight), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(actions.onClose) { BasicText("⌄", style = Type.Title) }
-            BasicText(
-                stringResource(R.string.menu_now_playing),
-                modifier = Modifier.weight(1f),
-                style = Type.Header.copy(color = Palette.Ink, textAlign = TextAlign.Center),
-            )
-            IconButton(actions.onQueue) { BasicText("☰", style = Type.Row) }
-        }
+        StatusStrip(title = stringResource(R.string.menu_now_playing), leading = "⌄", onLeading = actions.onClose)
 
         if (!state.hasMedia) {
             Message(stringResource(R.string.nothing_playing))

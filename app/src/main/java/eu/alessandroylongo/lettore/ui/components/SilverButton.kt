@@ -30,7 +30,7 @@ import eu.alessandroylongo.lettore.ui.theme.Type
 val SilverShape = RoundedCornerShape(percent = 25)
 
 /** Metallo spazzolato chiaro: luce in alto, ombra in basso, riflesso sul fondo. */
-private val Silver = Brush.verticalGradient(
+internal val Silver = Brush.verticalGradient(
     0f to Color(0xFFF7F7F5),
     0.45f to Color(0xFFDCDCD9),
     0.85f to Color(0xFFBDBDB9),
@@ -51,7 +51,7 @@ private val Graphite = Brush.verticalGradient(
     1f to Color(0xFF2C2C2A),
 )
 
-private val Edge = Color(0xFFA3A39F)
+internal val Edge = Color(0xFFA3A39F)
 
 /**
  * Pulsante argentato. Il contenuto riceve il colore da usare per icona o testo,

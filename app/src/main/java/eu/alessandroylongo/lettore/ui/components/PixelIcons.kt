@@ -34,8 +34,8 @@ object PixelShapes {
     val Next = PixelShape(10, 7, triangle(0, false) + triangle(4, false) + bar(9))
     val Previous = PixelShape(10, 7, bar(0) + triangle(2, true) + triangle(6, true))
 
-    /** Batteria con quattro tacche: contorno 11×7, polo a destra. */
-    fun battery(percent: Int): PixelShape {
+    /** Batteria con quattro tacche: contorno 11×7, polo a destra; in carica, un fulmine sul polo. */
+    fun battery(percent: Int, charging: Boolean = false): PixelShape {
         val notches = ((percent + 12) / 25).coerceIn(0, 4)
         val cells = buildList {
             for (x in 0..10) {
@@ -51,8 +51,13 @@ object PixelShapes {
                 val x = 2 + n * 2
                 for (y in 2..4) add(IntOffset(x, y))
             }
+            if (charging) {
+                // Fulmine a pixel accanto al polo.
+                listOf(15 to 0, 14 to 1, 14 to 2, 13 to 3, 14 to 3, 15 to 3, 14 to 4, 13 to 5, 13 to 6)
+                    .forEach { (x, y) -> add(IntOffset(x, y)) }
+            }
         }
-        return PixelShape(12, 7, cells)
+        return PixelShape(if (charging) 16 else 12, 7, cells)
     }
 }
 
