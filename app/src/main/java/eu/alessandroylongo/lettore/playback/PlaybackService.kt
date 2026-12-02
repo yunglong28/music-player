@@ -1,5 +1,10 @@
+// Ordine casuale e comandi personalizzati di Media3: API dichiarate "unstable", usate di proposito.
+@file:OptIn(UnstableApi::class)
+
 package eu.alessandroylongo.lettore.playback
 
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Bundle
