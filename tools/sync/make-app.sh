@@ -1,6 +1,8 @@
 #!/bin/bash
-# Crea "Sincronizza Lettore.app" in ~/Applications, collegata a questa cartella del repository.
-# Da rilanciare solo se sposti il repository: gli aggiornamenti con git pull valgono subito.
+# Crea "Sincronizza Lettore.app" in ~/Applications.
+# Lo script, la pagina, i font e adb vengono copiati dentro l'app: macOS non permette a un'app
+# aperta dal Finder di leggere Documenti o Download senza un permesso esplicito.
+# Dopo ogni git pull va rilanciato per portare nell'app la versione nuova.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -28,10 +30,20 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-cat > "$APP/Contents/MacOS/lettore-sync" <<LAUNCHER
+RES="$APP/Contents/Resources"
+cp "$HERE/lettore_sync.py" "$HERE/index.html" "$RES/"
+mkdir -p "$RES/font"
+cp "$HERE"/../../app/src/main/res/font/*.otf "$RES/font/"
+for ADB in "${ADB:-}" "$HOME/Downloads/platform-tools/adb" "$HOME/Library/Android/sdk/platform-tools/adb" "$(command -v adb || true)"; do
+  if [ -n "$ADB" ] && [ -x "$ADB" ]; then cp "$ADB" "$RES/adb"; break; fi
+done
+[ -x "$RES/adb" ] || echo "Attenzione: adb non trovato, l'app non vedrà il telefono."
+
+cat > "$APP/Contents/MacOS/lettore-sync" <<'LAUNCHER'
 #!/bin/bash
 # Si chiude da solo 45 secondi dopo la chiusura della pagina.
-exec /usr/bin/python3 "$HERE/lettore_sync.py" --idle-exit 45 >> "\$HOME/Library/Logs/Sincronizza Lettore.log" 2>&1
+RES="$(cd "$(dirname "$0")/../Resources" && pwd)"
+exec /usr/bin/python3 "$RES/lettore_sync.py" --idle-exit 45 >> "$HOME/Library/Logs/Sincronizza Lettore.log" 2>&1
 LAUNCHER
 chmod +x "$APP/Contents/MacOS/lettore-sync"
 

@@ -35,7 +35,8 @@ from typing import Dict, List, Optional, Tuple
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
-FONTS = REPO / "app" / "src" / "main" / "res" / "font"
+# Nell'app per Mac i font viaggiano con lo script: macOS non le permette di leggere Documenti.
+FONTS = HERE / "font" if (HERE / "font").is_dir() else REPO / "app" / "src" / "main" / "res" / "font"
 STATE_DIR = Path.home() / ".lettore-sync"
 SELECTION_FILE = STATE_DIR / "selection.json"
 CODEC_CACHE_FILE = STATE_DIR / "codecs.json"
@@ -80,6 +81,7 @@ REBOOT_THRESHOLD = 150
 def find_adb() -> Optional[str]:
     candidates = [
         os.environ.get("ADB"),
+        str(HERE / "adb"),  # copia dentro l'app per Mac, che non può eseguire da Download
         str(Path.home() / "Downloads" / "platform-tools" / "adb"),
         str(Path.home() / "Library" / "Android" / "sdk" / "platform-tools" / "adb"),
         shutil.which("adb"),
