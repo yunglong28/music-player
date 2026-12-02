@@ -2,6 +2,7 @@ package eu.alessandroylongo.lettore.ui
 
 import android.app.Application
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -9,18 +10,17 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import eu.alessandroylongo.lettore.data.ArtworkLoader
 import eu.alessandroylongo.lettore.data.Library
 import eu.alessandroylongo.lettore.data.Playlist
 import eu.alessandroylongo.lettore.data.PlaylistOps
 import eu.alessandroylongo.lettore.data.Track
 import eu.alessandroylongo.lettore.graph
 import eu.alessandroylongo.lettore.playback.PlayerConnection
-import eu.alessandroylongo.lettore.ui.theme.Metrics
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
-import kotlin.random.Random
 
 class MainViewModel(
     app: Application,
@@ -41,6 +41,11 @@ class MainViewModel(
     var dialog by mutableStateOf<DialogState?>(null)
         private set
 
+    init {
+        // Libreria cambiata: una copertina prima assente può esserci ora.
+        viewModelScope.launch { library.collect { graph.artwork.forgetMissing() } }
+    }
+
     // --- Navigazione ---
 
     fun push(route: Route) {
@@ -48,7 +53,27 @@ class MainViewModel(
         persistStack()
     }
 
-    /** Torna indietro di un livello. Dal menu principale non si esce. */
+    /**
+     * Dal menu laterale: la sezione diventa il livello principale, sopra le copertine.
+     * Indietro da una sezione riporta alle copertine.
+     */
+    fun openSection(route: Route) {
+        stack.clear()
+        stack.add(Route.CoverFlow)
+        if (route != Route.CoverFlow) stack.add(route)
+        persistStack()
+    }
+
+    /** Posizione nelle copertine, conservata tornando alla pagina iniziale. */
+    var coverFlowIndex by mutableIntStateOf(savedState.get<Int>(COVER_KEY) ?: 0)
+        private set
+
+    fun onCoverFlowIndex(index: Int) {
+        coverFlowIndex = index
+        savedState[COVER_KEY] = index
+    }
+
+    /** Torna indietro di un livello. Dalla pagina iniziale non si esce. */
     fun pop() {
         if (stack.size > 1) {
             stack.removeAt(stack.lastIndex)
@@ -60,7 +85,7 @@ class MainViewModel(
         savedState.get<String>(STACK_KEY)
             ?.let { runCatching { json.decodeFromString(stackSerializer, it) }.getOrNull() }
             ?.takeIf { it.isNotEmpty() }
-            ?: listOf(Route.Menu)
+            ?: listOf(Route.CoverFlow)
 
     private fun persistStack() {
         savedState[STACK_KEY] = json.encodeToString(stackSerializer, stack.toList())
@@ -80,9 +105,19 @@ class MainViewModel(
         }
     }
 
-    suspend fun artwork(key: String): ImageBitmap? {
-        val track = library.value?.byKey?.get(key) ?: return null
-        return graph.artwork.load(track, Metrics.ArtworkPx)
+    suspend fun artwork(track: Track, size: ArtworkLoader.Size): ImageBitmap? = graph.artwork.load(track, size)
+
+    fun track(key: String?): Track? = key?.let { library.value?.byKey?.get(it) }
+
+    /** Album e artista del brano in riproduzione, per i collegamenti nella schermata. */
+    fun openAlbumOf(key: String?) {
+        val track = track(key) ?: return
+        push(Route.AlbumTracks(track.albumId))
+    }
+
+    fun openArtistOf(key: String?) {
+        val track = track(key) ?: return
+        push(Route.ArtistAlbums(track.albumArtist))
     }
 
     // --- Riproduzione ---
@@ -95,11 +130,55 @@ class MainViewModel(
 
     fun shuffle(tracks: List<Track>) {
         if (tracks.isEmpty()) return
-        player.play(tracks, Random.nextInt(tracks.size), shuffle = true)
+        player.playShuffled(tracks)
         showNowPlaying()
     }
 
+    // --- Regole di Casuale ---
+
+    val shuffleRules = graph.shuffle.data
+
+    /**
+     * Esclude un brano da Casuale, o lo rimette. Se è il brano in ascolto e Casuale è attivo,
+     * passa subito al successivo: "non lo voglio più" vale anche adesso.
+     */
+    fun setShuffleExcluded(key: String, excluded: Boolean) {
+        graph.shuffle.setExcluded(key, excluded)
+        dialog = null
+        val now = player.state.value
+        if (excluded && now.key == key && now.shuffle) player.next()
+    }
+
+    fun playNext(keys: List<String>) {
+        player.playNext(keys.mapNotNull(::track))
+        dialog = null
+    }
+
+    fun addToQueue(keys: List<String>) {
+        player.addToQueue(keys.mapNotNull(::track))
+        dialog = null
+    }
+
+    fun requestActions(title: String, tracks: List<Track>, inPlaylist: PlaylistPosition? = null) {
+        if (tracks.isNotEmpty()) dialog = DialogState.Actions(title, tracks.map { it.key }, inPlaylist)
+    }
+
+    fun requestQueueActions(queueIndex: Int, title: String) {
+        dialog = DialogState.QueueActions(queueIndex, title)
+    }
+
+    fun removeFromQueue(queueIndex: Int) {
+        player.removeFromQueue(queueIndex)
+        dialog = null
+    }
+
     // --- Playlist ---
+
+    /** Dal menu azioni: sceglie la playlist nella schermata dedicata. */
+    fun choosePlaylist(keys: List<String>) {
+        dialog = null
+        push(Route.AddToPlaylist(keys))
+    }
 
     /** Brani della playlist presenti in libreria, con la loro posizione nella playlist salvata. */
     fun resolve(playlist: Playlist): List<IndexedValue<Track>> =
@@ -130,10 +209,6 @@ class MainViewModel(
         dialog = null
     }
 
-    fun requestRemoveFromPlaylist(playlistId: String, index: Int, title: String) {
-        dialog = DialogState.RemoveFromPlaylist(playlistId, index, title)
-    }
-
     fun removeFromPlaylist(playlistId: String, index: Int) {
         graph.playlists.removeAt(playlistId, index)
         dialog = null
@@ -149,6 +224,7 @@ class MainViewModel(
 
     private companion object {
         const val STACK_KEY = "stack"
+        const val COVER_KEY = "coverflow"
         val json = Json { ignoreUnknownKeys = true }
         val stackSerializer = ListSerializer(Route.serializer())
     }

@@ -31,6 +31,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import eu.alessandroylongo.lettore.R
+import eu.alessandroylongo.lettore.ui.components.MenuRow
 import eu.alessandroylongo.lettore.ui.components.TextButton
 import eu.alessandroylongo.lettore.ui.theme.Metrics
 import eu.alessandroylongo.lettore.ui.theme.Palette
@@ -109,5 +110,32 @@ fun ConfirmDialog(
     DialogFrame(onDismiss) {
         BasicText(text, style = Type.Row)
         DialogButtons(confirmLabel, onConfirm, onDismiss)
+    }
+}
+
+/** Voce di un menu azioni. */
+data class ActionItem(val label: String, val onClick: () -> Unit)
+
+/** Menu di un brano, di un album o di un elemento della coda: titolo in cima, una voce per riga. */
+@Composable
+fun ActionsDialog(title: String, items: List<ActionItem>, onDismiss: () -> Unit) {
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(Palette.Screen)
+                .border(Metrics.Hairline, Palette.Rule),
+        ) {
+            BasicText(
+                title,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                style = Type.Meta,
+                maxLines = 2,
+            )
+            items.forEach { item ->
+                MenuRow(text = item.label, trailing = null, onClick = item.onClick)
+            }
+            Spacer(Modifier.height(8.dp))
+        }
     }
 }

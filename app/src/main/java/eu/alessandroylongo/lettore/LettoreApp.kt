@@ -6,6 +6,7 @@ import eu.alessandroylongo.lettore.data.ArtworkLoader
 import eu.alessandroylongo.lettore.data.LibraryRepository
 import eu.alessandroylongo.lettore.data.PlaybackStateStore
 import eu.alessandroylongo.lettore.data.PlaylistStore
+import eu.alessandroylongo.lettore.data.ShuffleStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +19,7 @@ class AppGraph(context: Context) {
     val artwork = ArtworkLoader(context)
     val playlists = PlaylistStore(context, appScope)
     val playbackState = PlaybackStateStore(context)
+    val shuffle = ShuffleStore(context, appScope)
 }
 
 class LettoreApp : Application() {

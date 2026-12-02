@@ -7,7 +7,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,9 +38,14 @@ class MainActivity : ComponentActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // Barre di sistema nei grigi dell'app, con icone scure: niente barra bianca in fondo.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(BAR_COLOR, BAR_COLOR),
+            navigationBarStyle = SystemBarStyle.light(BAR_COLOR, BAR_COLOR),
+        )
         super.onCreate(savedInstanceState)
         hideStatusBar()
+        showOverLockScreen()
 
         setContent {
             LettoreRoot(
@@ -66,9 +73,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Il Lettore è la schermata Home di un telefono dedicato alla musica: premendo il tasto
+     * di accensione compare subito, con la schermata di riposo, senza passare dal blocco.
+     */
+    private fun showOverLockScreen() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        }
+    }
+
     private fun openAppSettings() {
         startActivity(
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
         )
+    }
+
+    private companion object {
+        /** Palette.Body: lo stesso grigio del mini-player, che sta subito sopra la barra. */
+        const val BAR_COLOR = 0xFFE4E3DE.toInt()
     }
 }

@@ -41,19 +41,30 @@ object Type {
     val Control = TextStyle(fontFamily = Fonts.NeueBit, fontSize = 32.sp, color = Palette.Selection)
     val Header = TextStyle(fontFamily = Fonts.Mondwest, fontSize = 22.sp, color = Palette.InkSoft)
     val Title = TextStyle(fontFamily = Fonts.Mondwest, fontSize = 30.sp, color = Palette.Ink)
+    val Tile = TextStyle(fontFamily = Fonts.NeueBit, fontSize = 24.sp, color = Palette.Ink)
 }
 
 object Metrics {
-    val ScreenCorner = 6.dp
     val BodyPadding = 14.dp
     val RowPaddingH = 14.dp
     val RowPaddingV = 6.dp
     val Hairline = 1.dp
-    val Artwork = 132.dp
-    val ArtworkPx = 400
     val ProgressHeight = 6.dp
+
+    val HeaderHeight = 56.dp
+    val HeaderSide = 56.dp
+
+    val MiniPlayerHeight = 64.dp
+    val MiniCover = 48.dp
+
+    /** Griglia degli album: due colonne con spazio fra le copertine. */
+    val GridGap = 12.dp
+
+    /** Copertina nella pagina album, in frazione della larghezza. */
+    const val AlbumCoverFraction = 0.66f
 
     /** Lato di un pixel delle icone disegnate. */
     val IconPixelSmall = 2.dp
     val IconPixelLarge = 4.dp
+    val IconPixelTransport = 5.dp
 }

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sincronizza Lettore</title>
+<style>
+  :root {
+    --body: #E4E3DE; --screen: #F6F5F1; --ink: #2C2C2A; --soft: #5F5E5A; --faint: #888780;
+    --rule: #B4B2A9; --groove: #D3D1C7; --sel: #444441;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--body); color: var(--ink); }
+  body { font: 16px/1.4 ui-monospace, "SF Mono", Menlo, monospace; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 20px 160px; }
+  h1 { font: 36px/1.05 "New York", Georgia, serif; font-weight: 400; margin: 0 0 6px; }
+  .sub { color: var(--soft); font-size: 14px; }
+  .panel { background: var(--screen); border-radius: 8px; margin-top: 20px; overflow: hidden; }
+  .bar { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--rule); }
+  .bar input { flex: 1; font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--rule); padding: 6px 10px; outline: none; }
+  .bar input:focus { border-color: var(--sel); }
+  button { white-space: nowrap; font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--rule); padding: 6px 14px; cursor: pointer; }
+  button:hover { border-color: var(--sel); }
+  button:active, button.primary { background: var(--sel); color: var(--screen); border-color: var(--sel); }
+  button.toggled { background: var(--sel); color: var(--screen); border-color: var(--sel); }
+  button.primary:disabled { background: var(--groove); border-color: var(--groove); color: var(--soft); cursor: default; }
+  .dot { display: inline-block; width: 10px; height: 10px; margin-right: 8px; background: var(--faint); }
+  .dot.on { background: var(--sel); }
+  .row { display: flex; align-items: center; gap: 12px; padding: 7px 16px; cursor: pointer; user-select: none; }
+  .row:hover { background: #EDECE7; }
+  .row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .meta { color: var(--soft); font-size: 14px; white-space: nowrap; }
+  .artist { font-weight: 700; border-top: 1px solid var(--groove); }
+  .artist:first-child { border-top: 0; }
+  .album { padding-left: 52px; }
+  .chev { width: 14px; color: var(--soft); }
+  .box { width: 16px; height: 16px; border: 2px solid var(--sel); flex: none; position: relative; }
+  .box.on { background: var(--sel); }
+  .box.part::after { content: ""; position: absolute; left: 3px; right: 3px; top: 5px; height: 2px; background: var(--sel); }
+  .tag { font-size: 13px; color: var(--soft); border: 1px solid var(--rule); padding: 0 6px; margin-left: 8px; }
+  .tag.dark { background: var(--sel); color: var(--screen); border-color: var(--sel); }
+  .note { color: var(--faint); font-size: 13px; padding: 0 16px 8px 80px; }
+  .empty { padding: 24px 16px; color: var(--soft); }
+  footer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--screen); border-top: 1px solid var(--rule); }
+  footer .inner { max-width: 760px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; gap: 16px; }
+  footer .stats { flex: 1; font-size: 14px; color: var(--soft); }
+  footer .stats b { color: var(--ink); font-weight: 400; }
+  .progress { height: 8px; background: var(--groove); margin-top: 8px; }
+  .progress div { height: 8px; background: var(--sel); width: 0; transition: width .2s; }
+  .overlay { position: fixed; inset: 0; background: rgba(44,44,42,.35); display: none; align-items: center; justify-content: center; padding: 20px; }
+  .overlay.show { display: flex; }
+  .dialog { background: var(--screen); border: 1px solid var(--rule); max-width: 560px; width: 100%; padding: 22px; }
+  .dialog h2 { font: 26px/1.1 "New York", Georgia, serif; font-weight: 400; margin: 0 0 12px; }
+  .dialog ul { margin: 8px 0 0; padding-left: 22px; max-height: 260px; overflow: auto; color: var(--soft); }
+  .dialog .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+  .settings { margin-top: 16px; font-size: 14px; }
+  .setting { display: flex; align-items: center; gap: 12px; padding: 4px 0; }
+  .setting .label { width: 110px; color: var(--soft); flex: none; }
+  .setting .value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .setting .value.missing { color: #791F1F; }
+  .choices { display: flex; gap: 8px; flex-wrap: wrap; }
+  #device button { margin-left: 10px; font-size: 14px; padding: 2px 10px; }
+  .empty button { margin-top: 4px; }
+  .errors { color: #791F1F; font-size: 13px; margin-top: 10px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sincronizza Lettore</h1>
+  <div class="sub" id="device">Avvio…</div>
+
+  <div class="settings">
+    <div class="setting">
+      <span class="label">Libreria</span>
+      <span class="value" id="library">…</span>
+      <button id="unlock" style="display:none">Consenti lettura</button>
+      <button id="changeLibrary">Cambia</button>
+    </div>
+    <div class="setting" id="targetRow">
+      <span class="label">Copia su</span>
+      <span class="choices" id="targets"></span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="bar">
+      <input id="search" placeholder="Cerca artista o album  ( / )" autocomplete="off">
+      <button id="filter" title="Mostra solo ciò che è sul telefono">Sul telefono</button>
+      <button id="all">Tutto</button>
+      <button id="none">Niente</button>
+      <button id="reload" title="Rilegge libreria e telefono">Ricarica</button>
+    </div>
+    <div id="list"><div class="empty">Lettura della libreria…</div></div>
+  </div>
+</main>
+
+<footer>
+  <div class="inner">
+    <div class="stats" id="stats"></div>
+    <button class="primary" id="sync" disabled>Sincronizza</button>
+  </div>
+</footer>
+
+<div class="overlay" id="confirm">
+  <div class="dialog">
+    <h2>Rimuovere dal telefono?</h2>
+    <div id="confirmText"></div>
+    <ul id="confirmList"></ul>
+    <div class="actions">
+      <button id="cancel">Annulla</button>
+      <button class="primary" id="go">Sincronizza</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="running">
+  <div class="dialog">
+    <h2 id="phase">Sincronizzazione</h2>
+    <div id="current" class="sub">&nbsp;</div>
+    <div class="progress"><div id="fill"></div></div>
+    <div id="count" class="sub" style="margin-top:6px">&nbsp;</div>
+    <div id="summary" style="margin-top:12px"></div>
+    <div class="errors" id="errors"></div>
+    <div class="actions"><button id="close" style="display:none">Chiudi</button></div>
+  </div>
+</div>
+
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

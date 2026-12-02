@@ -23,8 +23,13 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Test sync tool
-        run: python3 -m unittest discover -s tools/sync -v
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Test e build della pagina di sincronizzazione
+        working-directory: web
+        run: npm ci && npm test && npm run build
 
       - name: Test, lint, build
         run: bash ./gradlew --no-daemon testDebugUnitTest lintDebug assembleRelease

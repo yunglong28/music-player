@@ -12,3 +12,9 @@ internal fun formatTime(ms: Long): String {
         "%d:%02d".format(minutes, seconds)
     }
 }
+
+/** Durata di un album: "42 min", oppure "1 h 12 min". */
+internal fun formatDuration(ms: Long): String {
+    val minutes = (ms.coerceAtLeast(0) + 30_000) / 60_000
+    return if (minutes >= 60) "${minutes / 60} h ${minutes % 60} min" else "$minutes min"
+}
