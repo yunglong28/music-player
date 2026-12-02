@@ -38,6 +38,7 @@ import eu.alessandroylongo.lettore.ui.components.LocalArtwork
 import eu.alessandroylongo.lettore.ui.components.MenuRow
 import eu.alessandroylongo.lettore.ui.components.Message
 import eu.alessandroylongo.lettore.ui.components.MiniPlayer
+import eu.alessandroylongo.lettore.ui.idle.IdleControls
 import eu.alessandroylongo.lettore.ui.idle.IdleScreen
 import eu.alessandroylongo.lettore.ui.screens.ActionItem
 import eu.alessandroylongo.lettore.ui.screens.ActionsDialog
@@ -149,10 +150,19 @@ fun LettoreRoot(
                 val cover by produceState<ImageBitmap?>(null, currentTrack?.albumId) {
                     value = currentTrack?.let { vm.artwork(it, ArtworkLoader.Size.Small) }
                 }
-                IdleScreen(cover, player.key, player.title, player.artist) {
-                    idle = false
-                    lastTouch = SystemClock.uptimeMillis()
-                }
+                IdleScreen(
+                    state = player,
+                    cover = cover,
+                    controls = IdleControls(
+                        onPrevious = vm.player::previous,
+                        onPlayPause = vm.player::playPause,
+                        onNext = vm.player::next,
+                        onWake = {
+                            idle = false
+                            lastTouch = SystemClock.uptimeMillis()
+                        },
+                    ),
+                )
             }
         }
     }

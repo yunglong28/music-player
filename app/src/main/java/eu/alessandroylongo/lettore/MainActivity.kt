@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,7 +38,11 @@ class MainActivity : ComponentActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // Barre di sistema nei grigi dell'app, con icone scure: niente barra bianca in fondo.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(BAR_COLOR, BAR_COLOR),
+            navigationBarStyle = SystemBarStyle.light(BAR_COLOR, BAR_COLOR),
+        )
         super.onCreate(savedInstanceState)
         hideStatusBar()
         showOverLockScreen()
@@ -85,5 +90,10 @@ class MainActivity : ComponentActivity() {
         startActivity(
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
         )
+    }
+
+    private companion object {
+        /** Palette.Body: lo stesso grigio del mini-player, che sta subito sopra la barra. */
+        const val BAR_COLOR = 0xFFE4E3DE.toInt()
     }
 }

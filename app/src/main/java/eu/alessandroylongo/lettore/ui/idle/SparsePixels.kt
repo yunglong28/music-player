@@ -1,5 +1,6 @@
 package eu.alessandroylongo.lettore.ui.idle
 
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.pow
 import kotlin.random.Random
@@ -28,39 +29,39 @@ fun luminance(color: Int): Float {
 }
 
 /**
- * Ricostruzione sparsa di una copertina: ogni cella della griglia si accende con il
- * proprio colore, con probabilità che cresce con la luminosità. Le zone chiare risultano
- * quasi piene, quelle scure rade, il nero resta spento: l'immagine si riconosce
- * ma rimane fatta di punti. Il contrasto viene normalizzato, così anche una copertina
- * scura lascia una forma.
+ * Ricostruzione sparsa di una copertina su uno sfondo: ogni cella si accende con il
+ * proprio colore, con probabilità che cresce con il contrasto rispetto allo sfondo.
+ * Le zone che si staccano dallo sfondo risultano quasi piene, quelle simili rade,
+ * quelle uguali spente: l'immagine si riconosce ma rimane fatta di punti.
+ * Il contrasto viene normalizzato, così anche una copertina tenue lascia una forma.
  *
  * @param colors colore ARGB per cella, riga per riga, lunghezza grid*grid
- * @param floor probabilità minima per una cella non nera
- * @param density probabilità per le celle più chiare
+ * @param background colore ARGB dello sfondo su cui verranno disegnati i pixel
+ * @param floor probabilità minima per una cella che si distingue dallo sfondo
+ * @param density probabilità per le celle a contrasto massimo
  */
 fun sparseCells(
     colors: IntArray,
     grid: Int,
+    background: Int = 0xFF000000.toInt(),
     floor: Float = 0.3f,
     density: Float = 0.88f,
     seed: Int = 0,
     assembleSeconds: Float = 4f,
 ): List<PixelCell> {
     require(colors.size == grid * grid) { "servono grid*grid colori" }
-    val luma = FloatArray(colors.size) { luminance(colors[it]) }
-    val min = luma.minOrNull() ?: 0f
-    val max = luma.maxOrNull() ?: 1f
-    // Copertina quasi uniforme: niente contrasto da allargare, vale la luminosità assoluta.
-    val flat = max - min < 0.05f
-    val offset = if (flat) 0f else min
-    val range = if (flat) 1f else max - min
+    val backgroundLuma = luminance(background)
+    val contrast = FloatArray(colors.size) { abs(luminance(colors[it]) - backgroundLuma) }
+    val maxContrast = contrast.maxOrNull() ?: 0f
+    // Copertina indistinguibile dallo sfondo: nessun pixel.
+    if (maxContrast < 0.05f) return emptyList()
     val random = Random(seed)
     val cells = ArrayList<PixelCell>()
     for (y in 0 until grid) {
         for (x in 0 until grid) {
             val i = y * grid + x
-            val normalized = ((luma[i] - offset) / range).coerceIn(0f, 1f)
-            val chance = if (normalized < 0.04f) 0f else floor + (density - floor) * normalized.pow(0.8f)
+            val normalized = contrast[i] / maxContrast
+            val chance = if (normalized < 0.06f) 0f else floor + (density - floor) * normalized.pow(0.8f)
             if (random.nextFloat() < chance) {
                 cells += PixelCell(
                     x = x,
@@ -76,8 +77,8 @@ fun sparseCells(
     return cells
 }
 
-/** Senza copertina: un disco grigio, come l'icona del Lettore, con una variazione per brano. */
-fun discColors(grid: Int, seed: Int): IntArray {
+/** Senza copertina: un disco grafite, come l'icona del Lettore, su [background]. */
+fun discColors(grid: Int, seed: Int, background: Int = 0xFF000000.toInt()): IntArray {
     val random = Random(seed)
     val hole = 0.08f + random.nextFloat() * 0.06f
     return IntArray(grid * grid) { i ->
@@ -85,10 +86,10 @@ fun discColors(grid: Int, seed: Int): IntArray {
         val y = (i / grid + 0.5f) / grid - 0.5f
         val r = hypot(x, y)
         if (r in hole..0.46f) {
-            val v = (255 * (1f - r)).toInt().coerceIn(0, 255)
+            val v = (0x44 + 0x60 * r).toInt().coerceIn(0, 255)
             (0xFF shl 24) or (v shl 16) or (v shl 8) or v
         } else {
-            0xFF000000.toInt()
+            background
         }
     }
 }

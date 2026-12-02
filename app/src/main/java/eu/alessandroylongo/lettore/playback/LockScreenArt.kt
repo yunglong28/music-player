@@ -5,6 +5,7 @@ import android.content.Context
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
 import eu.alessandroylongo.lettore.data.ArtworkLoader
 import eu.alessandroylongo.lettore.data.Track
 import eu.alessandroylongo.lettore.graph
@@ -13,12 +14,13 @@ import eu.alessandroylongo.lettore.ui.idle.coverColors
 import eu.alessandroylongo.lettore.ui.idle.discColors
 import eu.alessandroylongo.lettore.ui.idle.renderPixelArt
 import eu.alessandroylongo.lettore.ui.idle.sparseCells
+import eu.alessandroylongo.lettore.ui.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
  * Sfondo della schermata di blocco: la copertina dell'album in ascolto, a pixel colorati
- * su nero. Android non permette di ridisegnare la schermata di blocco Samsung, ma ne
+ * sulla carta dell'app. Android non permette di ridisegnare la schermata di blocco Samsung, ma ne
  * permette lo sfondo. Si aggiorna solo quando cambia l'album, non a ogni brano.
  */
 class LockScreenArt(private val context: Context) {
@@ -31,10 +33,11 @@ class LockScreenArt(private val context: Context) {
         val cover = context.graph.artwork.load(track, ArtworkLoader.Size.Small)
         withContext(Dispatchers.Default) {
             val seed = track.albumId.hashCode()
-            val colors = cover?.let { coverColors(it.asAndroidBitmap(), PIXEL_GRID) } ?: discColors(PIXEL_GRID, seed)
-            val cells = sparseCells(colors, PIXEL_GRID, seed = seed)
+            val paper = Palette.Screen.toArgb()
+            val colors = cover?.let { coverColors(it.asAndroidBitmap(), PIXEL_GRID) } ?: discColors(PIXEL_GRID, seed, paper)
+            val cells = sparseCells(colors, PIXEL_GRID, background = paper, seed = seed)
             val (width, height) = screenSize()
-            val art = renderPixelArt(cells, PIXEL_GRID, width, height)
+            val art = renderPixelArt(cells, PIXEL_GRID, width, height, paper)
             runCatching {
                 WallpaperManager.getInstance(context).setBitmap(art, null, true, WallpaperManager.FLAG_LOCK)
             }

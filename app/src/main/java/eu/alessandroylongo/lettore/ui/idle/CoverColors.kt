@@ -2,7 +2,6 @@ package eu.alessandroylongo.lettore.ui.idle
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.os.Build
 
@@ -19,12 +18,13 @@ fun coverColors(source: Bitmap, grid: Int): IntArray {
 
 /**
  * Immagine fissa a pixel, per lo sfondo della schermata di blocco: stessa resa della
- * schermata di riposo, su nero, nella metà bassa per lasciare spazio all'orologio di sistema.
+ * schermata di riposo, sul colore [background], nella metà bassa per lasciare spazio
+ * all'orologio di sistema.
  */
-fun renderPixelArt(cells: List<PixelCell>, grid: Int, width: Int, height: Int): Bitmap {
+fun renderPixelArt(cells: List<PixelCell>, grid: Int, width: Int, height: Int, background: Int): Bitmap {
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    canvas.drawColor(Color.BLACK)
+    canvas.drawColor(background)
     val side = width * 0.78f
     val cell = side / grid
     val left = (width - side) / 2
