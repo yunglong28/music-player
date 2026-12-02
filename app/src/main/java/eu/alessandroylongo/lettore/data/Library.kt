@@ -81,6 +81,9 @@ class Library(tracks: List<Track>) {
         .map { (name, artistAlbums) -> Artist(name, artistAlbums) }
         .sortedWith(compareBy(byName) { it.name })
 
+    /** Ordine delle copertine: per artista, poi per titolo, come sui vecchi iPod. */
+    val albumsByArtist: List<Album> = albums.sortedWith(compareBy<Album, String>(byName) { it.artist }.thenBy(byName) { it.title })
+
     private val albumsById: Map<Long, Album> = albums.associateBy { it.id }
     private val artistsByName: Map<String, Artist> = artists.associateBy { it.name }
 

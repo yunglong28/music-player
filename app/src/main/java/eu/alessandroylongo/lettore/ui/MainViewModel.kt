@@ -2,6 +2,7 @@ package eu.alessandroylongo.lettore.ui
 
 import android.app.Application
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -53,7 +54,27 @@ class MainViewModel(
         persistStack()
     }
 
-    /** Torna indietro di un livello. Dal menu principale non si esce. */
+    /**
+     * Dal menu laterale: la sezione diventa il livello principale, sopra le copertine.
+     * Indietro da una sezione riporta alle copertine.
+     */
+    fun openSection(route: Route) {
+        stack.clear()
+        stack.add(Route.CoverFlow)
+        if (route != Route.CoverFlow) stack.add(route)
+        persistStack()
+    }
+
+    /** Posizione nelle copertine, conservata tornando alla pagina iniziale. */
+    var coverFlowIndex by mutableIntStateOf(savedState.get<Int>(COVER_KEY) ?: 0)
+        private set
+
+    fun onCoverFlowIndex(index: Int) {
+        coverFlowIndex = index
+        savedState[COVER_KEY] = index
+    }
+
+    /** Torna indietro di un livello. Dalla pagina iniziale non si esce. */
     fun pop() {
         if (stack.size > 1) {
             stack.removeAt(stack.lastIndex)
@@ -65,7 +86,7 @@ class MainViewModel(
         savedState.get<String>(STACK_KEY)
             ?.let { runCatching { json.decodeFromString(stackSerializer, it) }.getOrNull() }
             ?.takeIf { it.isNotEmpty() }
-            ?: listOf(Route.Menu)
+            ?: listOf(Route.CoverFlow)
 
     private fun persistStack() {
         savedState[STACK_KEY] = json.encodeToString(stackSerializer, stack.toList())
@@ -189,6 +210,7 @@ class MainViewModel(
 
     private companion object {
         const val STACK_KEY = "stack"
+        const val COVER_KEY = "coverflow"
         val json = Json { ignoreUnknownKeys = true }
         val stackSerializer = ListSerializer(Route.serializer())
     }

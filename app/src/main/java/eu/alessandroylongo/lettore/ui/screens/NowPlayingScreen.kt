@@ -38,6 +38,7 @@ import eu.alessandroylongo.lettore.data.ArtworkLoader
 import eu.alessandroylongo.lettore.data.Track
 import eu.alessandroylongo.lettore.playback.PlayerUiState
 import eu.alessandroylongo.lettore.ui.components.Cover
+import eu.alessandroylongo.lettore.ui.components.Edge
 import eu.alessandroylongo.lettore.ui.components.IconButton
 import eu.alessandroylongo.lettore.ui.components.Message
 import eu.alessandroylongo.lettore.ui.components.SilverIconButton
@@ -53,7 +54,6 @@ import kotlinx.coroutines.launch
 /** Azioni della schermata di riproduzione. */
 class NowPlayingActions(
     val onClose: () -> Unit,
-    val onQueue: () -> Unit,
     val onArtist: () -> Unit,
     val onAlbum: () -> Unit,
     val onMore: () -> Unit,
@@ -108,7 +108,7 @@ fun NowPlayingScreen(state: PlayerUiState, track: Track?, actions: NowPlayingAct
                 Cover(track, ArtworkLoader.Size.Large, Modifier.size(minOf(maxWidth, maxHeight)))
             }
             Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     BasicText(state.title, style = Type.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Row {
@@ -119,14 +119,23 @@ fun NowPlayingScreen(state: PlayerUiState, track: Track?, actions: NowPlayingAct
                 }
                 IconButton(actions.onMore) { BasicText("⋯", style = Type.Row.copy(color = Palette.InkSoft)) }
             }
-            Spacer(Modifier.height(12.dp))
+        }
+
+        // Barra di riproduzione fissa in fondo: avanzamento, comandi, Casuale e Ripeti.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(Palette.Body)
+                .padding(horizontal = Metrics.BodyPadding, vertical = 8.dp),
+        ) {
+            Box(Modifier.fillMaxWidth().height(Metrics.Hairline).background(Edge))
             ProgressBar(state.positionMs, state.durationMs, actions.onSeek)
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            Row(Modifier.fillMaxWidth()) {
                 BasicText(formatTime(state.positionMs), style = Type.Meta, modifier = Modifier.weight(1f))
                 BasicText("-" + formatTime((state.durationMs - state.positionMs).coerceAtLeast(0)), style = Type.Meta)
             }
             Row(
-                Modifier.fillMaxWidth().padding(top = 10.dp),
+                Modifier.fillMaxWidth().padding(top = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -151,26 +160,6 @@ fun NowPlayingScreen(state: PlayerUiState, track: Track?, actions: NowPlayingAct
                     role = Role.Switch,
                 )
             }
-        }
-
-        // Prossimo brano: tocco per aprire la coda.
-        val next = state.upNext.firstOrNull()
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .background(Palette.Body)
-                .clickable(role = Role.Button, onClick = actions.onQueue)
-                .padding(horizontal = Metrics.BodyPadding, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicText(
-                if (next != null) stringResource(R.string.up_next, next.title) else stringResource(R.string.queue_end),
-                modifier = Modifier.weight(1f),
-                style = Type.Meta,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            BasicText(stringResource(R.string.queue_open), style = Type.Meta.copy(color = Palette.Ink))
         }
     }
 }

@@ -9,7 +9,8 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 sealed class Route {
-    @Serializable data object Menu : Route()
+    /** Copertine a scorrimento orizzontale: la pagina con cui si apre il Lettore. */
+    @Serializable data object CoverFlow : Route()
     @Serializable data object Artists : Route()
     @Serializable data class ArtistAlbums(val artist: String) : Route()
     @Serializable data class ArtistTracks(val artist: String) : Route()
@@ -21,6 +22,10 @@ sealed class Route {
     @Serializable data class AddToPlaylist(val trackKeys: List<String>) : Route()
     @Serializable data object NowPlaying : Route()
     @Serializable data object Queue : Route()
+
+    /** Sezioni principali, raggiungibili dal menu laterale: mostrano ☰ invece di ‹. */
+    val isSection: Boolean
+        get() = this == CoverFlow || this == Artists || this == Albums || this == Songs || this == Playlists || this == Queue
 }
 
 /** Brano dentro una playlist salvata: serve per offrire "Rimuovi dalla playlist". */

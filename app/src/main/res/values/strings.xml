@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Lettore</string>
 
-    <string name="menu_title">Musica</string>
+    <string name="menu_covers">Copertine</string>
     <string name="menu_artists">Artisti</string>
     <string name="menu_albums">Album</string>
     <string name="menu_songs">Brani</string>
@@ -36,9 +36,6 @@
     <string name="mode_shuffle">Casuale</string>
     <string name="mode_repeat">Ripeti</string>
     <string name="mode_repeat_one">Ripeti 1</string>
-    <string name="up_next">Prossimo · %1$s</string>
-    <string name="queue_end">Fine della coda</string>
-    <string name="queue_open">Coda</string>
     <string name="queue_title">Coda</string>
     <string name="queue_now">In riproduzione</string>
     <string name="queue_next">Prossimi</string>

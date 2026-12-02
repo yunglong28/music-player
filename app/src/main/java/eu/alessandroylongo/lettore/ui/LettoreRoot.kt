@@ -34,6 +34,8 @@ import eu.alessandroylongo.lettore.data.Playlist
 import eu.alessandroylongo.lettore.data.Track
 import eu.alessandroylongo.lettore.playback.PlayerUiState
 import eu.alessandroylongo.lettore.ui.components.StatusStrip
+import eu.alessandroylongo.lettore.ui.components.DrawerHost
+import eu.alessandroylongo.lettore.ui.components.DrawerItem
 import eu.alessandroylongo.lettore.ui.components.LocalArtwork
 import eu.alessandroylongo.lettore.ui.components.MenuRow
 import eu.alessandroylongo.lettore.ui.components.Message
@@ -45,6 +47,7 @@ import eu.alessandroylongo.lettore.ui.screens.ActionsDialog
 import eu.alessandroylongo.lettore.ui.screens.AlbumGrid
 import eu.alessandroylongo.lettore.ui.screens.AlbumScreen
 import eu.alessandroylongo.lettore.ui.screens.ConfirmDialog
+import eu.alessandroylongo.lettore.ui.screens.CoverFlow
 import eu.alessandroylongo.lettore.ui.screens.MenuEntry
 import eu.alessandroylongo.lettore.ui.screens.MenuList
 import eu.alessandroylongo.lettore.ui.screens.NamePlaylistDialog
@@ -80,6 +83,7 @@ fun LettoreRoot(
     // --- Riposo: dopo un periodo senza tocchi, o accendendo lo schermo bloccato. ---
     var lastTouch by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
     var idle by remember { mutableStateOf(false) }
+    var drawerOpen by remember { mutableStateOf(false) }
     LaunchedEffect(player.isPlaying, lastTouch, idle) {
         if (player.isPlaying && !idle) {
             delay(IDLE_AFTER_MS)
@@ -111,14 +115,21 @@ fun LettoreRoot(
                     }
                 },
         ) {
+            DrawerHost(
+                open = drawerOpen,
+                onOpenChange = { drawerOpen = it },
+                title = stringResource(R.string.app_name),
+                items = drawerItems(vm, route, library) { drawerOpen = false },
+            ) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 if (route == Route.NowPlaying) {
                     NowPlayingScreen(player, currentTrack, nowPlayingActions(vm, player))
                 } else {
                     StatusStrip(
                         title = routeTitle(route, library, playlists),
-                        leading = if (vm.stack.size > 1) "‹" else null,
-                        onLeading = vm::pop,
+                        // Nelle sezioni principali ☰ apre il menu laterale; più in profondità ‹ risale.
+                        leading = if (route.isSection) "☰" else "‹",
+                        onLeading = { if (route.isSection) drawerOpen = true else vm.pop() },
                     )
                     Box(Modifier.fillMaxWidth().weight(1f)) {
                         val currentLibrary = library
@@ -145,6 +156,7 @@ fun LettoreRoot(
                     }
                 }
             }
+            }
 
             if (idle) {
                 val cover by produceState<ImageBitmap?>(null, currentTrack?.albumId) {
@@ -170,9 +182,29 @@ fun LettoreRoot(
     DialogHost(vm, playlists.size)
 }
 
+/** Voci del menu laterale: le sezioni principali e Casuale su tutta la libreria. */
+@Composable
+private fun drawerItems(vm: MainViewModel, route: Route, library: Library?, close: () -> Unit): List<DrawerItem> {
+    fun section(label: String, target: Route) = DrawerItem(label, selected = route == target) {
+        vm.openSection(target)
+        close()
+    }
+    return listOf(
+        section(stringResource(R.string.menu_covers), Route.CoverFlow),
+        section(stringResource(R.string.menu_artists), Route.Artists),
+        section(stringResource(R.string.menu_albums), Route.Albums),
+        section(stringResource(R.string.menu_songs), Route.Songs),
+        section(stringResource(R.string.menu_playlists), Route.Playlists),
+        section(stringResource(R.string.queue_title), Route.Queue),
+        DrawerItem(stringResource(R.string.menu_shuffle), selected = false) {
+            library?.let { vm.shuffle(it.songs) }
+            close()
+        },
+    )
+}
+
 private fun nowPlayingActions(vm: MainViewModel, player: PlayerUiState) = NowPlayingActions(
     onClose = vm::pop,
-    onQueue = { vm.push(Route.Queue) },
     onArtist = { vm.openArtistOf(player.key) },
     onAlbum = { vm.openAlbumOf(player.key) },
     onMore = { vm.track(player.key)?.let { vm.requestActions(it.title, listOf(it)) } },
@@ -199,14 +231,12 @@ private fun RouteContent(
     )
 
     when (route) {
-        Route.Menu -> MenuList(
-            listOf(
-                MenuEntry(stringResource(R.string.menu_artists)) { vm.push(Route.Artists) },
-                MenuEntry(stringResource(R.string.menu_albums)) { vm.push(Route.Albums) },
-                MenuEntry(stringResource(R.string.menu_songs)) { vm.push(Route.Songs) },
-                MenuEntry(stringResource(R.string.menu_playlists)) { vm.push(Route.Playlists) },
-                MenuEntry(stringResource(R.string.menu_shuffle)) { vm.shuffle(library.songs) },
-            ),
+        Route.CoverFlow -> CoverFlow(
+            albums = library.albumsByArtist,
+            initialIndex = vm.coverFlowIndex,
+            onIndexChange = vm::onCoverFlowIndex,
+            onOpen = { vm.push(Route.AlbumTracks(it.id)) },
+            onMore = { vm.requestActions(it.title, it.tracks) },
         )
 
         Route.Artists -> MenuList(
@@ -331,7 +361,7 @@ private fun RouteContent(
 
 @Composable
 private fun routeTitle(route: Route, library: Library?, playlists: List<Playlist>): String = when (route) {
-    Route.Menu -> stringResource(R.string.menu_title)
+    Route.CoverFlow -> stringResource(R.string.menu_covers)
     Route.Artists -> stringResource(R.string.menu_artists)
     is Route.ArtistAlbums -> route.artist
     is Route.ArtistTracks -> route.artist
