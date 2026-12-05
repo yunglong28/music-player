@@ -23,6 +23,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      - name: Test sync tool
+        run: python3 -m unittest discover -s tools/sync -v
+
       - uses: actions/setup-node@v6
         with:
           node-version: 22
