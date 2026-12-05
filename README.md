@@ -49,7 +49,7 @@ Comportamenti curati:
 
 ## Qualità
 
-`./gradlew testDebugUnitTest lintDebug` e `cd web && npm test`: test su libreria, playlist, formattazione e logica di sincronizzazione, più l'analisi statica Android. La CI li esegue a ogni push e blocca la build se falliscono.
+`./gradlew testDebugUnitTest lintDebug`, `python3 -m unittest discover -s tools/sync` e `cd web && npm test`: test su libreria, playlist, formattazione e logica di sincronizzazione, più l'analisi statica Android. La CI li esegue a ogni push e blocca la build se falliscono.
 
 ## Build
 
@@ -77,25 +77,25 @@ xattr -dr com.apple.quarantine .   # solo la prima volta, sblocca adb
 
 ## Caricare la musica dal Mac
 
-Una pagina web, pubblicata con GitHub Pages da `web/`, da aprire in **Chrome**: legge la cartella della musica con il selettore di cartelle del browser e parla con il telefono via USB (WebUSB, con la libreria [Tango](https://github.com/yume-chan/ya-webadb)). Sul Mac non serve installare niente.
+**Uso:** collega il telefono e dal Terminale lancia
 
-**Prima volta:**
-1. **Impostazioni → Pages → Source: GitHub Actions** nel repository; il workflow `pages.yml` pubblica la pagina a ogni modifica di `web/` su `main`.
-2. Se sul Mac è acceso `adb`, va spento, perché tiene occupato il telefono: `~/Downloads/platform-tools/adb kill-server`.
-3. Nella pagina: **Collega telefono**, scegli il Galaxy, e sul telefono tocca **Consenti** per autorizzare Chrome.
-4. **Scegli cartella**: di solito Musica › Music › Media › Music.
+```
+python3 ~/Documents/GitHub/music-player/tools/sync/lettore_sync.py
+```
 
-**Uso:**
+oppure fai doppio clic su `tools/sync/Sincronizza Lettore.command`. Si apre una pagina nel browser con la libreria dell'app Musica; per chiudere, Ctrl+C nel Terminale. Partendo dal Terminale non servono permessi aggiuntivi di macOS.
+
 - spunta artisti o album, poi **Sincronizza**; `/` cerca, **Sul telefono** mostra solo ciò che è già copiato;
 - il telefono contiene esattamente ciò che è spuntato, in `Music/Lettore`; prima di togliere album chiede conferma, e i file sul Mac non vengono mai toccati;
-- copia solo le differenze, con avanzamento in MB e tempo stimato; dopo la copia il telefono indicizza i file nuovi, oltre 150 cambiamenti si riavvia;
-- i file Apple Lossless (ALAC, riconosciuti leggendo l'intestazione) e protetti (`.m4p`) vengono saltati e segnalati: Android non li riproduce;
-- **Copia su** sceglie fra memoria del telefono e scheda microSD;
-- cartella, selezione e destinazione restano memorizzate nel browser; a ogni visita Chrome chiede un clic per rileggere la cartella.
+- copia solo le differenze, un album alla volta, con avanzamento in MB e tempo stimato;
+- il collegamento del telefono viene rilevato da solo;
+- i file Apple Lossless (ALAC) e protetti (`.m4p`) vengono saltati e segnalati: Android non li riproduce;
+- i file senza tag (per esempio i WAV) prendono artista e album dalle cartelle;
+- **Libreria → Cambia** apre la finestra di macOS per scegliere la cartella, anche su un disco esterno; la scelta resta memorizzata, e se il disco non è collegato la pagina lo segnala;
+- **Copia su** sceglie fra memoria del telefono e scheda microSD, con lo spazio libero di ciascuna;
+- chiudendo la pagina, l'app si chiude da sola dopo 45 secondi.
 
-La pagina usa caratteri di sistema: i font PP non possono essere pubblicati sul web con la licenza desktop.
-
-In locale: `cd web && npm install && npm run dev`, poi `npm test` per i test.
+Requisiti già presenti su macOS: Python 3 e `afinfo`; `adb` in `~/Downloads/platform-tools`. Libreria predefinita `~/Music/Music/Media.localized/Music`, modificabile con `LETTORE_LIBRARY`. Registro: `~/Library/Logs/Sincronizza Lettore.log`.
 
 ## Alleggerire il telefono (Galaxy A6 2018)
 
