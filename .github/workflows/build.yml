@@ -26,7 +26,7 @@ jobs:
       - name: Test sync tool
         run: python3 -m unittest discover -s tools/sync -v
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
 
